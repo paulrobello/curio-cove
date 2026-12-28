@@ -25,6 +25,7 @@ import {
 	undo,
 } from "../src/engine";
 import { sceneById, scenes, validateScenes } from "../src/scenes";
+import { isSaveData } from "../src/local-save";
 import { SPRITE_MASKS } from "../src/sprite-masks";
 import { themes } from "../src/themes";
 
@@ -691,7 +692,7 @@ function verifySceneBoard(
 	scene: SceneDefinition,
 	theme?: ThemeDefinition,
 ): void {
-	expect(level.seed.startsWith("cc6:")).toBe(true);
+	expect(level.seed.startsWith("cc7:")).toBe(true);
 	expect(level.sceneId).toBe(scene.id);
 	expect(level.surfaces).toBeUndefined();
 	expect(
@@ -707,8 +708,7 @@ function verifySceneBoard(
 		if (!scene.zones.some((zone) => itemTouchesZone(level, item, zone, rows)))
 			throw new Error(`Item outside declared zones: ${level.seed} ${item.id}`);
 	}
-	if (level.number === 1) expect(level.items.length).toBeGreaterThanOrEqual(24);
-	if (level.number === 1) expect(level.items.length).toBeLessThanOrEqual(30);
+	if (level.number === 1) expect(level.items.length).toBe(40);
 
 	let state = initialState(level, 0);
 	for (const id of level.solution) {
@@ -782,26 +782,88 @@ describe("natural room distribution", () => {
 					count++;
 				}
 			}
-			// The old pile generator had ~97% of all items less than .75
-			// sprite widths apart and nearly half of same-type items within
-			// 1.5 widths by high levels. A relaxed board should be measurably
-			// more dispersed even at the bounded maximum item count.
-			expect(crowded / count).toBeLessThan(number <= 2 ? 0.27 : 0.5);
-			expect(totalNearest / count).toBeGreaterThan(number <= 2 ? 1.0 : 0.85);
+			// Increase density and partial coverage from cc6 (about 6–13%
+			// blocked), but do not recreate cc5's almost universal clumps
+			// or neighboring same-type items (97% and up to 54% respectively).
+			expect(crowded / count).toBeLessThan(0.72);
+			expect(totalNearest / count).toBeGreaterThan(0.69);
 			expect(matchingNeighbors / count).toBeLessThan(number <= 2 ? 0.12 : 0.22);
 			expect(totalNearestMatch / count).toBeGreaterThan(
-				number <= 2 ? 3.4 : 3.0,
+				number <= 2 ? 2.7 : 2.5,
 			);
 			expect(identicalNeighbors / count).toBeLessThan(0.08);
 			expect(categoryZones / categories).toBeGreaterThan(
 				number <= 2 ? 2.6 : 3.3,
 			);
-			// Keep a few readable physical overlaps, without enforcing the
-			// old minimum pile count that caused almost every item to clump.
-			expect(partiallyBlocked / count).toBeGreaterThan(0.035);
-			expect(partiallyBlocked / count).toBeLessThan(0.24);
+			// More meaningful overlap throughout the room, not buried stacks.
+			expect(partiallyBlocked / count).toBeGreaterThan(0.25);
+			expect(partiallyBlocked / count).toBeLessThan(0.48);
 		}
-	});
+	}, 20_000);
+	test("larger rooms progress in difficulty and can never activate duplicate category buckets", () => {
+		for (const theme of themes) {
+			for (const number of [1, 2, 15, 1000, 100000]) {
+				const board = generateFromCatalog(theme, number);
+				expect(board.items.length).toBeGreaterThanOrEqual(
+					number === 1 ? 40 : number <= 2 ? 44 : number <= 15 ? 50 : 80,
+				);
+				expect(board.items.length).toBeLessThanOrEqual(100);
+				expect(new Set(board.quotas.map((q) => q.typeId)).size).toBe(
+					board.quotas.length,
+				);
+				const verifyUnique = (state: GameState) => {
+					expect(new Set(state.active.map((q) => q.typeId)).size).toBe(
+						state.active.length,
+					);
+				};
+				for (const alternate of [false, true]) {
+					let state = initialState(board, 30);
+					verifyUnique(state);
+					for (let step = 0; step < board.items.length; step++) {
+						const id = alternate
+							? state.remaining
+									.filter((id) => {
+										const item = board.items.find((i) => i.id === id)!;
+										return (
+											isExposed(board, state, id) &&
+											(state.held.length < state.capacity ||
+												state.active.some((q) => q.typeId === item.typeId))
+										);
+									})
+									.at(-1)
+							: board.solution[step];
+						if (!id) break;
+						const move = tapItem(board, state, id);
+						expect(move.accepted).toBe(true);
+						state = move.state;
+						verifyUnique(state);
+						if (step % 9 === 0) {
+							const save = {
+								version: 1,
+								levelNumber: number,
+								themeId: theme.id,
+								coins: state.coins,
+								level: board,
+								state,
+								preferences: {
+									appearance: "auto",
+									musicVolume: 0,
+									sfxVolume: 0,
+								},
+							};
+							expect(isSaveData(save)).toBe(true);
+							const prior = undo(state);
+							verifyUnique(prior);
+							const redo = tapItem(board, prior, id);
+							expect(redo.accepted).toBe(true);
+							expect(redo.state).toEqual(state);
+						}
+					}
+					if (!alternate) expect(state.completed).toBe(true);
+				}
+			}
+		}
+	}, 20_000);
 	test("available patterns cycle fairly instead of repeating accidentally", () => {
 		for (const theme of themes) {
 			for (const number of [1, 2, 15, 1000]) {

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.8.0] - 2026-12-27
+- Increase room difficulty with more collectibles and more natural silhouette overlap across real floor and furniture surfaces.
+- Ensure active baskets never repeat a category in new rooms, making targets easier to distinguish.
+- Preserve existing saves and retain a verified base-capacity solution for every newly generated room.
+
 ## [0.7.0] - 2026-12-27
 - Distribute collectibles naturally throughout the actual approved floor, desk, shelf and counter surfaces, with more separation between matching objects.
 - Show up to three actual remaining collectible designs in each basket, updating them as objects are sorted.

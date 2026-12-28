@@ -24,7 +24,7 @@ export const MAX_HISTORY = 20;
 const BOARD_WIDTH = 960;
 const BOARD_HEIGHT = 1440;
 const ENGINE_VERSION = "cc4";
-const SCENE_ENGINE_VERSION = "cc6";
+const SCENE_ENGINE_VERSION = "cc7";
 const ACTIVE_BASKETS = 3;
 
 type Random = () => number;
@@ -452,11 +452,32 @@ function makeQuotas(
 	// getting infinitely crowded. The upper bound keeps phone play readable.
 	const progression = Math.floor(Math.log2(levelNumber));
 	const cycle = (levelNumber - 1) % 12;
+	if (sceneMode) {
+		// At most one quota per category per authored room. The existing
+		// prefix queue can rotate in any player-selected order without ever
+		// showing the same bucket twice. Legacy saves retain their own queue.
+		const available = [...types];
+		const quotaCount = Math.min(8, available.length);
+		const total =
+			40 +
+			Math.min(56, progression * 5 + (levelNumber > 7 ? (cycle % 3) * 2 : 0));
+		const base = Math.floor(total / quotaCount);
+		const extra = total % quotaCount;
+		return Array.from({ length: quotaCount }, (_, i) => {
+			const type = requireValue(
+				available.splice(integer(random, 0, available.length - 1), 1)[0],
+				"Missing unique category.",
+			);
+			return {
+				id: `q${i + 1}`,
+				typeId: type.typeId,
+				target: base + Number(i < extra),
+			};
+		});
+	}
 	const quotaCount = Math.min(
 		20,
-		sceneMode
-			? 9 + Math.max(0, progression - 1) + (levelNumber > 7 ? cycle % 3 : 0)
-			: 6 + progression * 2 + (levelNumber > 3 ? cycle % 4 : 0),
+		6 + progression * 2 + (levelNumber > 3 ? cycle % 4 : 0),
 	);
 	const quotas: Quota[] = [];
 	for (let i = 0; i < quotaCount; i++) {
@@ -465,18 +486,8 @@ function makeQuotas(
 		);
 		const candidates = types.filter((type) => !recent.has(type.typeId));
 		const type = choose(random, candidates.length ? candidates : types);
-		const min = sceneMode ? 3 : levelNumber <= 2 ? 2 : 3;
-		const max = sceneMode
-			? levelNumber === 1
-				? 3
-				: progression < 4
-					? 4
-					: 5
-			: levelNumber <= 2
-				? 3
-				: progression < 4
-					? 4
-					: 5;
+		const min = levelNumber <= 2 ? 2 : 3;
+		const max = levelNumber <= 2 ? 3 : progression < 4 ? 4 : 5;
 		quotas.push({
 			id: `q${i + 1}`,
 			typeId: type.typeId,
@@ -780,7 +791,7 @@ function scenePlan(
 	total: number,
 	level: number,
 ): ScenePlan | undefined {
-	const sizeBase = clamp(104, 154, 170 - total * 0.72);
+	const sizeBase = clamp(104, 154, 172 - total * 0.55);
 	const fraction = scene.zones.reduce(
 		(sum, zone) => sum + zone.width * zone.height,
 		0,
@@ -790,7 +801,7 @@ function scenePlan(
 	// Scale the illustration, never distort its aspect. Keep the item
 	// logical size independently readable as busier rooms gain scroll area.
 	const densityShort = Math.sqrt(
-		(total * sizeBase ** 2 * 1.45) / (Math.max(0.035, fraction) * ratio),
+		(total * sizeBase ** 2 * 1.27) / (Math.max(0.035, fraction) * ratio),
 	);
 	const hasContact = scene.zones.some((zone) => zone.contact);
 	const progressShort =
@@ -1295,13 +1306,12 @@ function sampleScenePlacement(
 	silhouettes: ReadonlyMap<string, Silhouette>,
 	random: Random,
 ): SceneCandidate {
-	// A minority permits gentle physical overlap with unlike items.
-	// No point needs a pile anchor; even these objects compete for the
-	// entire surface, not a narrow clump around an arbitrary centre.
-	const looseOverlap = random() < 0.2;
+	// Deliberately permit more readable physical overlap with unlike items.
+	// All objects still compete over whole surfaces rather than piles.
+	const looseOverlap = random() < 0.41;
 	const desiredSpacing = looseOverlap
-		? 0.91 + random() * 0.2
-		: 1.25 + random() * 0.4;
+		? 0.8 + random() * 0.2
+		: 1.15 + random() * 0.35;
 	let best: SceneCandidate | undefined;
 	// A target is a soft quota, not a reason to bury an item on a busy
 	// shelf. Revisit otherwise-full zones when all allocated candidates
@@ -1346,11 +1356,11 @@ function sampleScenePlacement(
 				// A few check an unlike neighbor for a readable loose overlap.
 				let x = integer(random, b.minX, b.maxX);
 				let y = integer(random, b.minY, b.maxY);
-				if (anchors.length && attempt >= 20) {
+				if (anchors.length && attempt >= 15) {
 					const anchor = choose(random, anchors);
 					const angle = random() * Math.PI * 2;
 					const radius =
-						((anchor.size + probe.size) / 2) * (0.68 + random() * 0.4);
+						((anchor.size + probe.size) / 2) * (0.55 + random() * 0.39);
 					x = Math.round(anchor.x + Math.cos(angle) * radius);
 					y = Math.round(anchor.y + Math.sin(angle) * radius);
 					if (x < b.minX || x > b.maxX || y < b.minY || y > b.maxY) continue;
@@ -1373,18 +1383,18 @@ function sampleScenePlacement(
 						? coveredFraction(point, rows, placed, silhouettes)
 						: 0;
 				const naturalOverlap =
-					looseOverlap && coverage > 0.055 && coverage < 0.24 ? 0.7 : 0;
+					looseOverlap && coverage > 0.075 && coverage < 0.31 ? 2.15 : 0;
 				// Strong nearest-neighbor repulsion, especially for matching
 				// types/patterns, but saturating scores permit uneven spacing.
 				// Avoid obscured items even near the maximum room population.
 				const score =
 					Math.min(nearest, desiredSpacing) * 2.6 -
-					Math.max(0, 0.73 - nearest) * 5.5 +
+					Math.max(0, 0.6 - nearest) * 5.5 +
 					Math.min(matching, 3.8) * 0.6 -
 					Math.max(0, 1.75 - matching) * 5.2 +
 					Math.min(identical, 4.6) * 0.22 -
 					Math.max(0, 2.2 - identical) * 3.2 -
-					Math.max(0, coverage - 0.24) * 14 -
+					Math.max(0, coverage - 0.3) * 16 -
 					coverage * (looseOverlap ? 0.4 : 2.3) +
 					naturalOverlap -
 					sameZone * 0.55 -

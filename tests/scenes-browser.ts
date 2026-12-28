@@ -130,6 +130,21 @@ for (const name of process.env.CURIO_BROWSERS?.split(",") || [
 			saved = await readSave(p),
 			level = saved.level;
 		assert.equal(saved.levelNumber, 1);
+		assert(
+			level.items.length >= 40,
+			"Opening room offers a substantial search challenge",
+		);
+		assert(
+			level.items.filter((item) => item.blockedBy.length > 0).length /
+				level.items.length >=
+				0.2,
+			"Opening room visibly layers overlapping objects throughout the scene",
+		);
+		assert.equal(
+			new Set(saved.state.active.map((basket) => basket.typeId)).size,
+			saved.state.active.length,
+			"Every active basket has a different category",
+		);
 		assert.equal(level.sceneId, authored.id);
 		assert.equal(bg.scene, authored.id);
 		assert(

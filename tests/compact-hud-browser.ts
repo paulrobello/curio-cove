@@ -55,6 +55,11 @@ async function checkTargets(page: Page) {
 }
 async function assertTargets(page: Page) {
 	const results = await checkTargets(page);
+	assert.equal(
+		new Set(results.map((basket) => basket.type)).size,
+		results.length,
+		"New rooms must never show duplicate active basket categories",
+	);
 	for (const v of results) {
 		assert(v.known, `${v.type}: only show artwork still present on the board`);
 		assert.equal(

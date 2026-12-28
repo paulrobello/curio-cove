@@ -23,7 +23,7 @@
 
 ## How to play
 
-Tap a visible item to sort it into a matching basket. Each basket shows up to three actual patterns still in the room and a quota; fill it and a new basket appears. A +number in the pattern preview means additional designs also count. Items without an active basket go in the holding tray, which has five slots. When the correct basket opens, matching held items are sorted automatically. Clear the room to earn coins and continue.
+Tap a visible item to sort it into a matching basket. Each active basket has a distinct category and shows up to three actual patterns still in the room and a quota; fill it and a new basket appears. A +number in the pattern preview means additional designs also count. Items without an active basket go in the holding tray, which has five slots. When the correct basket opens, matching held items are sorted automatically. Clear the room to earn coins and continue.
 
 - Explore both horizontally and vertically as rooms grow wider and taller. Pinch to zoom, use the zoom controls, or use Fit to view the entire room.
 - Every generated room has a verified solution using the original five slots, without spending coins.
@@ -32,7 +32,7 @@ Tap a visible item to sort it into a matching basket. Each basket shows up to th
 
 ## Features
 
-- Deterministic, modular puzzle generation, independently illustrated objects, rotating quota baskets, and naturally scattered collectibles integrated into illustrated room furniture and floor areas, with matching objects spread around the room.
+- Deterministic, modular puzzle generation, independently illustrated objects, rotating quota baskets, and more challenging rooms with naturally overlapping collectibles integrated into illustrated room furniture and floor areas, with matching objects spread around the room.
 - Eleven modular illustrated worlds and 256 distinct collectible sprites, including classrooms, antique shops, craft studios, poolside picnics, bakeries, toy workshops, kitchens, flower shops, lost property, holiday workshops and music studios.
 - Compact, high-contrast mobile controls that leave room for the search scene, light, dark and automatic appearance, and independent sound/music controls.
 - Installable PWA with a first-play installation offer, an install option in Settings, and offline play after the initial load.
