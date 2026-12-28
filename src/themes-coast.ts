@@ -4,7 +4,7 @@ function catalogue(pack: string, definitions: ReadonlyArray<readonly [string, st
   return definitions.map(([typeId, label]) => ({
     typeId,
     label,
-    variants: [1, 2].map((n) => `assets/${pack}/${typeId}-${n}.webp`),
+    variants: [1, 2, 3, 4].map((n) => `assets/${pack}/${typeId}-${n}.webp`),
   }));
 }
 

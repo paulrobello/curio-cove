@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.0] - 2026-12-27
+- 80 additional object illustrations across the five original worlds, providing four visual variants per original item category and 256 collectible sprites across eleven worlds.
+- Preserve existing art indices and saved boards.
+
 ## [0.2.0] - 2026-12-27
 - Six new illustrated worlds with 96 new collectible sprites: hobby workshop, kitchen, flower shop, lost property, holiday workshop and music studio.
 - Silhouette-aware object overlap, preserving constructive no-boost solutions and exact saved boards.

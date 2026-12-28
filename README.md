@@ -33,7 +33,7 @@ Tap a visible item to sort it into a matching basket. Each basket has a quota; f
 ## Features
 
 - Deterministic, modular puzzle generation, independently illustrated objects, rotating quota baskets, and overlapping layers.
-- Eleven modular illustrated worlds and 176 distinct collectible sprites, including classrooms, antique shops, craft studios, poolside picnics, bakeries, toy workshops, kitchens, flower shops, lost property, holiday workshops and music studios.
+- Eleven modular illustrated worlds and 256 distinct collectible sprites, including classrooms, antique shops, craft studios, poolside picnics, bakeries, toy workshops, kitchens, flower shops, lost property, holiday workshops and music studios.
 - Relaxed, high-contrast mobile controls, light, dark and automatic appearance, and independent sound/music controls.
 - Installable PWA with offline play after the initial load.
 - Local-first progress with optional Google social sign-in when cloud saves are configured. No login is required to play.

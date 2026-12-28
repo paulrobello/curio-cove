@@ -56,8 +56,8 @@ describe("modular visual assets", () => {
         }
       }
     }
-    expect(themeIds.size).toBeGreaterThanOrEqual(5);
-    expect(paths.size).toBeGreaterThanOrEqual(80);
+    expect(themeIds.size).toBeGreaterThanOrEqual(11);
+    expect(paths.size).toBeGreaterThanOrEqual(256);
     // Keep the first offline bundle manageable. Split into optional caches
     // rather than silently shipping a huge prefetch to every phone.
     expect(totalBytes).toBeLessThan(15 * 1024 * 1024);

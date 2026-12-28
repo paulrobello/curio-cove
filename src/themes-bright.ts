@@ -20,7 +20,9 @@ export const brightThemes: ThemeDefinition[] = [
         "label": "Crayons",
         "variants": [
           "assets/classroom/crayon-1.webp",
-          "assets/classroom/crayon-2.webp"
+          "assets/classroom/crayon-2.webp",
+          "assets/classroom/crayon-3.webp",
+          "assets/classroom/crayon-4.webp"
         ]
       },
       {
@@ -28,7 +30,9 @@ export const brightThemes: ThemeDefinition[] = [
         "label": "Glue bottles",
         "variants": [
           "assets/classroom/glue-1.webp",
-          "assets/classroom/glue-2.webp"
+          "assets/classroom/glue-2.webp",
+          "assets/classroom/glue-3.webp",
+          "assets/classroom/glue-4.webp"
         ]
       },
       {
@@ -36,7 +40,9 @@ export const brightThemes: ThemeDefinition[] = [
         "label": "Scissors",
         "variants": [
           "assets/classroom/scissors-1.webp",
-          "assets/classroom/scissors-2.webp"
+          "assets/classroom/scissors-2.webp",
+          "assets/classroom/scissors-3.webp",
+          "assets/classroom/scissors-4.webp"
         ]
       },
       {
@@ -44,7 +50,9 @@ export const brightThemes: ThemeDefinition[] = [
         "label": "Rulers",
         "variants": [
           "assets/classroom/ruler-1.webp",
-          "assets/classroom/ruler-2.webp"
+          "assets/classroom/ruler-2.webp",
+          "assets/classroom/ruler-3.webp",
+          "assets/classroom/ruler-4.webp"
         ]
       },
       {
@@ -52,7 +60,9 @@ export const brightThemes: ThemeDefinition[] = [
         "label": "Notebooks",
         "variants": [
           "assets/classroom/notebook-1.webp",
-          "assets/classroom/notebook-2.webp"
+          "assets/classroom/notebook-2.webp",
+          "assets/classroom/notebook-3.webp",
+          "assets/classroom/notebook-4.webp"
         ]
       },
       {
@@ -60,7 +70,9 @@ export const brightThemes: ThemeDefinition[] = [
         "label": "Erasers",
         "variants": [
           "assets/classroom/eraser-1.webp",
-          "assets/classroom/eraser-2.webp"
+          "assets/classroom/eraser-2.webp",
+          "assets/classroom/eraser-3.webp",
+          "assets/classroom/eraser-4.webp"
         ]
       },
       {
@@ -68,7 +80,9 @@ export const brightThemes: ThemeDefinition[] = [
         "label": "Apples",
         "variants": [
           "assets/classroom/apple-1.webp",
-          "assets/classroom/apple-2.webp"
+          "assets/classroom/apple-2.webp",
+          "assets/classroom/apple-3.webp",
+          "assets/classroom/apple-4.webp"
         ]
       },
       {
@@ -76,7 +90,9 @@ export const brightThemes: ThemeDefinition[] = [
         "label": "Desk bells",
         "variants": [
           "assets/classroom/bell-1.webp",
-          "assets/classroom/bell-2.webp"
+          "assets/classroom/bell-2.webp",
+          "assets/classroom/bell-3.webp",
+          "assets/classroom/bell-4.webp"
         ]
       }
     ]
@@ -99,7 +115,9 @@ export const brightThemes: ThemeDefinition[] = [
         "label": "Spools",
         "variants": [
           "assets/craft/spool-1.webp",
-          "assets/craft/spool-2.webp"
+          "assets/craft/spool-2.webp",
+          "assets/craft/spool-3.webp",
+          "assets/craft/spool-4.webp"
         ]
       },
       {
@@ -107,7 +125,9 @@ export const brightThemes: ThemeDefinition[] = [
         "label": "Buttons",
         "variants": [
           "assets/craft/button-1.webp",
-          "assets/craft/button-2.webp"
+          "assets/craft/button-2.webp",
+          "assets/craft/button-3.webp",
+          "assets/craft/button-4.webp"
         ]
       },
       {
@@ -115,7 +135,9 @@ export const brightThemes: ThemeDefinition[] = [
         "label": "Yarn balls",
         "variants": [
           "assets/craft/yarn-1.webp",
-          "assets/craft/yarn-2.webp"
+          "assets/craft/yarn-2.webp",
+          "assets/craft/yarn-3.webp",
+          "assets/craft/yarn-4.webp"
         ]
       },
       {
@@ -123,7 +145,9 @@ export const brightThemes: ThemeDefinition[] = [
         "label": "Palettes",
         "variants": [
           "assets/craft/palette-1.webp",
-          "assets/craft/palette-2.webp"
+          "assets/craft/palette-2.webp",
+          "assets/craft/palette-3.webp",
+          "assets/craft/palette-4.webp"
         ]
       },
       {
@@ -131,7 +155,9 @@ export const brightThemes: ThemeDefinition[] = [
         "label": "Paintbrushes",
         "variants": [
           "assets/craft/brush-1.webp",
-          "assets/craft/brush-2.webp"
+          "assets/craft/brush-2.webp",
+          "assets/craft/brush-3.webp",
+          "assets/craft/brush-4.webp"
         ]
       },
       {
@@ -139,7 +165,9 @@ export const brightThemes: ThemeDefinition[] = [
         "label": "Tape rolls",
         "variants": [
           "assets/craft/tape-1.webp",
-          "assets/craft/tape-2.webp"
+          "assets/craft/tape-2.webp",
+          "assets/craft/tape-3.webp",
+          "assets/craft/tape-4.webp"
         ]
       },
       {
@@ -147,7 +175,9 @@ export const brightThemes: ThemeDefinition[] = [
         "label": "Ribbon bows",
         "variants": [
           "assets/craft/bow-1.webp",
-          "assets/craft/bow-2.webp"
+          "assets/craft/bow-2.webp",
+          "assets/craft/bow-3.webp",
+          "assets/craft/bow-4.webp"
         ]
       },
       {
@@ -155,7 +185,9 @@ export const brightThemes: ThemeDefinition[] = [
         "label": "Clothespins",
         "variants": [
           "assets/craft/pin-1.webp",
-          "assets/craft/pin-2.webp"
+          "assets/craft/pin-2.webp",
+          "assets/craft/pin-3.webp",
+          "assets/craft/pin-4.webp"
         ]
       }
     ]
@@ -178,7 +210,9 @@ export const brightThemes: ThemeDefinition[] = [
         "label": "Croissants",
         "variants": [
           "assets/bakery/croissant-1.webp",
-          "assets/bakery/croissant-2.webp"
+          "assets/bakery/croissant-2.webp",
+          "assets/bakery/croissant-3.webp",
+          "assets/bakery/croissant-4.webp"
         ]
       },
       {
@@ -186,7 +220,9 @@ export const brightThemes: ThemeDefinition[] = [
         "label": "Cupcakes",
         "variants": [
           "assets/bakery/cupcake-1.webp",
-          "assets/bakery/cupcake-2.webp"
+          "assets/bakery/cupcake-2.webp",
+          "assets/bakery/cupcake-3.webp",
+          "assets/bakery/cupcake-4.webp"
         ]
       },
       {
@@ -194,7 +230,9 @@ export const brightThemes: ThemeDefinition[] = [
         "label": "Macarons",
         "variants": [
           "assets/bakery/macaron-1.webp",
-          "assets/bakery/macaron-2.webp"
+          "assets/bakery/macaron-2.webp",
+          "assets/bakery/macaron-3.webp",
+          "assets/bakery/macaron-4.webp"
         ]
       },
       {
@@ -202,7 +240,9 @@ export const brightThemes: ThemeDefinition[] = [
         "label": "Pretzels",
         "variants": [
           "assets/bakery/pretzel-1.webp",
-          "assets/bakery/pretzel-2.webp"
+          "assets/bakery/pretzel-2.webp",
+          "assets/bakery/pretzel-3.webp",
+          "assets/bakery/pretzel-4.webp"
         ]
       },
       {
@@ -210,7 +250,9 @@ export const brightThemes: ThemeDefinition[] = [
         "label": "Whisks",
         "variants": [
           "assets/bakery/whisk-1.webp",
-          "assets/bakery/whisk-2.webp"
+          "assets/bakery/whisk-2.webp",
+          "assets/bakery/whisk-3.webp",
+          "assets/bakery/whisk-4.webp"
         ]
       },
       {
@@ -218,7 +260,9 @@ export const brightThemes: ThemeDefinition[] = [
         "label": "Rolling pins",
         "variants": [
           "assets/bakery/rolling-pin-1.webp",
-          "assets/bakery/rolling-pin-2.webp"
+          "assets/bakery/rolling-pin-2.webp",
+          "assets/bakery/rolling-pin-3.webp",
+          "assets/bakery/rolling-pin-4.webp"
         ]
       },
       {
@@ -226,7 +270,9 @@ export const brightThemes: ThemeDefinition[] = [
         "label": "Oven mitts",
         "variants": [
           "assets/bakery/mitt-1.webp",
-          "assets/bakery/mitt-2.webp"
+          "assets/bakery/mitt-2.webp",
+          "assets/bakery/mitt-3.webp",
+          "assets/bakery/mitt-4.webp"
         ]
       },
       {
@@ -234,7 +280,9 @@ export const brightThemes: ThemeDefinition[] = [
         "label": "Strawberries",
         "variants": [
           "assets/bakery/strawberry-1.webp",
-          "assets/bakery/strawberry-2.webp"
+          "assets/bakery/strawberry-2.webp",
+          "assets/bakery/strawberry-3.webp",
+          "assets/bakery/strawberry-4.webp"
         ]
       }
     ]
