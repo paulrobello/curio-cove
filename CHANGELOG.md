@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.0] - 2026-12-27
+- Distribute collectibles naturally throughout the actual approved floor, desk, shelf and counter surfaces, with more separation between matching objects.
+- Show up to three actual remaining collectible designs in each basket, updating them as objects are sorted.
+- Streamline the mobile header, baskets, holding tray and tools to reveal more of the illustrated room.
+- Preserve existing saved room layouts and continue to verify no-power-up solutions for new rooms.
+
 ## [0.6.1] - 2026-12-27
 - Settings includes private device-local lifetime play statistics: active time, sessions, sorted items, completed rooms, hints, extra slots, and coins earned. No timers or leaderboards; New Game retains lifetime statistics.
 

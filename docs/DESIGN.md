@@ -7,10 +7,10 @@ Aimee enjoys untimed hidden-object and quota-based sorting games and often plays
 ## Rules and progression
 
 - Three active buckets request specific counted categories. A valid visible item fills the matching bucket, otherwise occupies one of five holding slots.
-- Completing a basket rotates a new quota into its place and automatically sorts held items matching any newly active quota. Layers reveal previously covered items as removals occur.
+- Completing a basket rotates a new quota into its place and automatically sorts held items matching any newly active quota. Layers reveal previously covered items as removals occur. Each active basket previews up to three distinct actual remaining patterns; additional designs still count.
 - A full holding tray must not destroy objects or reset a game. Rejected moves leave state unchanged. Free undo/restart; paid-but-earned hints must not worsen a solvable position.
 - Completion awards generous coins exactly once. Optional hints and room-local extra slots are conveniences, never requirements. No cash purchases.
-- Rotate illustrated worlds and gently grow difficulty through board length, variety, partial overlap, and more complex overlapping category quotas. Difficulty caps instead of becoming impossibly tedious at high levels. Do not introduce countdowns later.
+- Rotate illustrated worlds and gently grow difficulty through board length, variety, occasional natural overlap, and more complex overlapping category quotas. Distribute items across playable furniture and floor surfaces, separating matching types and patterns rather than forcing little piles. Difficulty caps instead of becoming impossibly tedious at high levels. Do not introduce countdowns later.
 - Each game board is a deterministic seed and a finite, bounded logical layout; the generator produces a constructive legal completion witness with base capacity, verifying it without hints/boosters. No runtime model calls, waits for image generation, or server requests to create levels.
 - A saved board stores its full level definition, state, remaining/held items, quota queue, coins, and bounded undo snapshots. Adding a world or a sprite must never invalidate an old board. Theme IDs, item IDs and sprite variant indices are stable — append, never reorder/remove in a compatible generation.
 
@@ -28,7 +28,7 @@ Thousands of levels come from independent item choices, layout seeds, overlappin
 
 ## UX and infrastructure
 
-- Guest play, no sign-in gate. Large touch targets and clear icon/word/number cues; natural pan and pinch zoom, no tiny required targets. Responsive iPhone Pro Max (430/440 CSS px) plus other sizes, safe areas and independent light/dark/auto.
+- Guest play, no sign-in gate. Compact HUD with large touch targets and clear icon/word/number cues; maximize unobstructed room area, with natural pan and pinch zoom and no tiny required targets. Responsive iPhone Pro Max (430/440 CSS px) plus other sizes, safe areas and independent light/dark/auto.
 - Immediate local autosave, exact restoration mid-turn; optional public verified social accounts with user-scoped private saves on a dedicated database. Explicit choice when cloud and device progress differ. Never put secrets in the site.
 - Installable static PWA, offline app shell and starter packs, no network-dependent moves. Future larger world library can use on-demand cached packs to avoid requiring a large initial download.
 - GitHub Pages at curio.pardev.net. Keep deploy batches verified, stable and small. E2B test spend ceiling: $50 for this task; short-lived isolated sandboxes, kill and verify.

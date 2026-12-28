@@ -1,3 +1,4 @@
+import { basketPatterns } from "./basket-patterns";
 import "./style.css";
 import { hasPwaUpdate, applyPwaUpdate } from "./pwa.ts";
 import { createBrowserInstall, type InstallPlatform } from "./install";
@@ -325,12 +326,10 @@ function cloudChanged() {
 }
 
 $("app").innerHTML =
-	`<main class="cabinet" aria-label="Curio Cove game"><header class="mast"><div class="wordmark">${emblem}<span>Curio <i>Cove</i></span></div><div class="header-tools"><div class="wallet" aria-label="Coin balance">${ico("coin")}<b id="coins"></b></div><button class="icon-button settings-btn" id="settings" aria-label="Open settings">${ico("menu")}</button></div></header>
+	`<main class="cabinet" aria-label="Curio Cove game"><header class="mast"><div class="wordmark">${emblem}<span>Curio <i>Cove</i></span></div><div class="room-heading"><div class="room-no"><span class="cove-label">Curio Cove · </span><span id="room-no"></span></div><h1 id="room-name"></h1></div><div class="header-tools"><div class="wallet" aria-label="Coin balance">${ico("coin")}<b id="coins"></b></div><button class="icon-button settings-btn" id="settings" aria-label="Open settings">${ico("menu")}</button></div></header>
 <aside id="install-offer" class="install-offer" aria-label="Install Curio Cove" hidden><img class="install-art" src="${asset("icons/icon-192.png")}" alt=""><span class="cloud-invite-icon" hidden aria-hidden="true">${ico("cloud")}</span><div class="install-copy"><b>Take Curio Cove with you</b><small>Play from your home screen.</small></div><button id="offer-sign-in" type="button" class="install-action google-invite" aria-label="Sign in with Google for cloud saves" hidden><span class="google-g" aria-hidden="true"><svg viewBox="0 0 48 48" width="17" height="17"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.5 9.5 0 0 1-4.1 6.2v5.2h6.6c3.8-3.5 6.1-8.7 6.1-15.1z"/><path fill="#34A853" d="M24 44c5.4 0 9.9-1.8 13.5-4.4l-6.6-5.2c-1.8 1.2-4.1 1.9-6.9 1.9-5.2 0-9.6-3.5-11.2-8.2H6v5.4A20 20 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.8 28.1a11.8 11.8 0 0 1 0-8.2v-5.4H6a20 20 0 0 0 0 19l6.8-5.4z"/><path fill="#EA4335" d="M24 11.7c2.9 0 5.6 1 7.7 3l5.8-5.8A19.3 19.3 0 0 0 24 4 20 20 0 0 0 6 14.5l6.8 5.4c1.6-4.7 6-8.2 11.2-8.2z"/></svg></span> Sign in</button><button id="offer-install" type="button" class="install-action">${ico("download")} Install</button><button id="offer-dismiss" type="button" class="install-dismiss" aria-label="Dismiss install offer">${ico("x")}</button></aside>
-<div class="play-layout"><aside class="supply"><div class="room-heading"><div><div class="room-no"><span class="room-line"></span><span id="room-no"></span></div><h1 id="room-name"></h1></div><div class="progress-count" aria-label="Items sorted"><b id="sorted"></b><small> sorted</small></div></div><div class="progress-track" id="progress" role="progressbar" aria-label="Room progress"><i></i></div>
-<section class="orders" aria-label="Active baskets"><div class="section-label"><span>${ico("basket")} Baskets</span><small>Find these items</small></div><div id="baskets" class="baskets"></div></section><div class="desk-note"><span>${ico("hand")}</span><div><b>Pick up and sort</b><p>Tap an uncovered item. Matches go to a basket; extras wait in your tray. Drag to explore the room.</p></div></div></aside>
-<div class="workbench"><section class="stage" id="stage" aria-label="Illustrated search area"><div id="viewport" tabindex="0" role="group" aria-label="Search the room. Drag to explore, pinch to zoom. Use arrow keys to pan."><div id="world"><div id="surfaces" aria-hidden="true"></div><div id="pieces"></div></div></div><span id="notice" role="status" aria-live="polite" hidden></span><div id="win" hidden></div><span id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></span></section><div class="scene-controls" role="group" aria-label="Room navigation"><span id="pan-cue" class="pan-cue" aria-hidden="true">${ico("hand")} Drag to explore</span><div class="zoom-bar"><button id="out" title="Zoom out" aria-label="Zoom out">${ico("minus")}</button><button id="fit" title="Reset zoom and center" aria-label="Reset view">${ico("fit")}</button><button id="in" title="Zoom in" aria-label="Zoom in">${ico("plus")}</button></div></div>
-<section class="holding" aria-label="Holding tray"><div class="section-label"><span>${ico("tray")} Holding tray</span><small id="holding-count"></small></div><div class="tray" id="tray"></div></section><nav class="tool-row" aria-label="Game tools"><button id="undo">${ico("undo")} Undo</button><button id="hint">${ico("hint")} Hint <small>${HINT_COST} ${ico("coin")}</small></button><button id="about" class="help-button" aria-label="How to play">?</button></nav></div></div></main><dialog id="sheet" aria-labelledby="sheet-title"><div class="sheet-shell"><div class="sheet-heading"><div><span class="overline">CURIO COVE</span><h2 id="sheet-title"></h2></div><button class="icon-button close-sheet" id="close" aria-label="Close dialog">${ico("x")}</button></div><div id="sheet-body"></div></div></dialog>`;
+<div class="play-layout"><aside class="supply"><section class="orders" aria-label="Active baskets"><div class="orders-heading"><span class="find-label">${ico("basket")} Find for your baskets</span><div class="room-progress"><span class="progress-count" aria-label="Items sorted"><b id="sorted"></b> sorted</span><span class="progress-track" id="progress" role="progressbar" aria-label="Room progress"><i></i></span></div></div><div id="baskets" class="baskets"></div></section><div class="desk-note"><span>${ico("hand")}</span><div><b>Pick up and sort</b><p>Tap an uncovered item. Matches go to a basket; extras wait in your tray. Drag to explore the room.</p></div></div></aside>
+<div class="workbench"><section class="stage" id="stage" aria-label="Illustrated search area"><div id="viewport" tabindex="0" role="group" aria-label="Search the room. Drag to explore, pinch to zoom. Use arrow keys to pan."><div id="world"><div id="surfaces" aria-hidden="true"></div><div id="pieces"></div></div></div><span id="notice" role="status" aria-live="polite" hidden></span><div id="win" hidden></div><span id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></span></section><section class="holding" aria-label="Holding tray"><div class="tray-label"><strong>${ico("tray")} Tray</strong><small id="holding-count"></small></div><div class="tray" id="tray"></div></section><div class="action-dock"><div class="scene-controls" role="group" aria-label="Room navigation"><span id="pan-cue" class="pan-cue" aria-hidden="true">${ico("hand")} Drag to explore</span><div class="zoom-bar"><button id="out" title="Zoom out" aria-label="Zoom out">${ico("minus")}</button><button id="fit" title="Reset zoom and center" aria-label="Reset view">${ico("fit")}</button><button id="in" title="Zoom in" aria-label="Zoom in">${ico("plus")}</button></div></div><nav class="tool-row" aria-label="Game tools"><button id="undo" aria-label="Undo">${ico("undo")}<span class="undo-label">Undo</span></button><button id="hint">${ico("hint")} Hint <small>${HINT_COST} ${ico("coin")}</small></button><button id="about" class="help-button" aria-label="How to play">?</button></nav></div></div></div></main><dialog id="sheet" aria-labelledby="sheet-title"><div class="sheet-shell"><div class="sheet-heading"><div><span class="overline">CURIO COVE</span><h2 id="sheet-title"></h2></div><button class="icon-button close-sheet" id="close" aria-label="Close dialog">${ico("x")}</button></div><div id="sheet-body"></div></div></dialog>`;
 
 function renderHeader() {
 	document.documentElement.dataset.appearance = prefs.appearance;
@@ -354,12 +353,21 @@ function renderHeader() {
 	setAudioPreferences(prefs.musicVolume, prefs.sfxVolume);
 }
 function baskets() {
-	const el = $("baskets");
+	const el = $("baskets"),
+		patterns = basketPatterns(state.remaining, itemMap);
 	el.innerHTML = state.active
-		.map(
-			(q, i) =>
-				`<div class="basket basket-${i}" data-quota="${esc(q.typeId)}" aria-label="${encodeName(q.typeId)}, ${q.filled} of ${q.target}"><div class="basket-liner"><img alt="" src="${esc(image(q.typeId, 0))}"><div><strong>${encodeName(q.typeId)}</strong><b>${q.filled}<em> / </em>${q.target}</b></div></div><div class="basket-lip"><span>${Array.from({ length: Math.min(7, q.target) }, (_, j) => `<i class="${j < q.filled ? "done" : ""}"></i>`).join("")}</span></div></div>`,
-		)
+		.map((q, i) => {
+			const { shown, more } = patterns.get(q.typeId) ?? { shown: [], more: 0 };
+			const label = encodeName(q.typeId);
+			const patternLabel = `${shown.length} of ${shown.length + more} remaining designs shown`;
+			const thumbs = shown
+				.map(
+					(variant) =>
+						`<img alt="" src="${esc(image(q.typeId, variant))}" draggable="false">`,
+				)
+				.join("");
+			return `<div role="group" class="basket basket-${i}" data-quota="${esc(q.typeId)}" aria-label="${label}, ${q.filled} of ${q.target}. ${patternLabel}"><div class="pattern-strip" aria-hidden="true">${thumbs}${more ? `<span class="pattern-more" title="${more} additional matching designs">+${more}</span>` : ""}</div><div class="basket-caption"><strong>${label}</strong><span class="quota-count">${q.filled}<i>/</i>${q.target}</span></div></div>`;
+		})
 		.join("");
 	if (!state.active.length)
 		el.innerHTML = '<p class="all-filled">All baskets filled!</p>';
@@ -1824,7 +1832,7 @@ function renderPanel() {
 	}
 	if (panel === "help") {
 		title.textContent = "How to play";
-		body.innerHTML = `<div class="how"><p><b>1. Find a match.</b> Tap any uncovered item that matches a basket.</p><p><b>2. Fill a basket.</b> Reach its quota to bring in a new category. Other finds wait in your holding tray and sort automatically when they match.</p><p><b>3. Take your time.</b> Drag the room or pinch to zoom. Undo is free. Hints and extra tray slots are optional.</p></div><button class="primary" id="done-panel">Back to my room</button>`;
+		body.innerHTML = `<div class="how"><p><b>1. Find a match.</b> Each basket shows up to three designs still in this room. Tap any uncovered item in that category; a +number means other designs count too.</p><p><b>2. Fill a basket.</b> Reach its quota to bring in a new category. Other finds wait in your holding tray and sort automatically when they match.</p><p><b>3. Take your time.</b> Drag the room or pinch to zoom. Undo is free. Hints and extra tray slots are optional.</p></div><button class="primary" id="done-panel">Back to my room</button>`;
 		act("done-panel", closePanel);
 		return;
 	}

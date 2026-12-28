@@ -24,7 +24,7 @@ export const MAX_HISTORY = 20;
 const BOARD_WIDTH = 960;
 const BOARD_HEIGHT = 1440;
 const ENGINE_VERSION = "cc4";
-const SCENE_ENGINE_VERSION = "cc5";
+const SCENE_ENGINE_VERSION = "cc6";
 const ACTIVE_BASKETS = 3;
 
 type Random = () => number;
@@ -490,16 +490,32 @@ function makeItemPool(
 	quotas: Quota[],
 	types: ItemType[],
 	random: Random,
+	balancedVariants = false,
 ): BoardItem[] {
 	const typeMap = new Map(types.map((type) => [type.typeId, type]));
 	const items: BoardItem[] = [];
+	const variantBags = new Map<string, number[]>();
 	for (const quota of quotas) {
 		const type = requireValue(typeMap.get(quota.typeId), "Unknown item type.");
 		for (let i = 0; i < quota.target; i++) {
+			// A shuffled bag per category ensures every pattern gets a turn
+			// before any repeats. Old cc4 boards still use their exact RNG.
+			let variant: number;
+			if (balancedVariants) {
+				let bag = variantBags.get(type.typeId);
+				if (!bag?.length) {
+					bag = type.variants.map((_, index) => index);
+					variantBags.set(type.typeId, bag);
+				}
+				variant = requireValue(
+					bag.splice(integer(random, 0, bag.length - 1), 1)[0],
+					"Missing pattern in variant bag.",
+				);
+			} else variant = integer(random, 0, type.variants.length - 1);
 			items.push({
 				id: `i${items.length + 1}`,
 				typeId: quota.typeId,
-				variant: integer(random, 0, type.variants.length - 1),
+				variant,
 				x: 0,
 				y: 0,
 				size: 0,
@@ -744,7 +760,7 @@ function playBounds(
 type ScenePlan = {
 	scene: SceneDefinition;
 	dimensions: Dimensions;
-	piles: Pile[];
+	zones: PlacementZone[];
 	sizeBase: number;
 };
 
@@ -763,7 +779,6 @@ function scenePlan(
 	scene: SceneDefinition,
 	total: number,
 	level: number,
-	random: Random,
 ): ScenePlan | undefined {
 	const sizeBase = clamp(104, 154, 170 - total * 0.72);
 	const fraction = scene.zones.reduce(
@@ -784,70 +799,54 @@ function scenePlan(
 		Math.ceil(clamp(960, 2600, Math.max(densityShort, progressShort)) / 16) *
 		16;
 	const dimensions = logicalSceneDimensions(scene, short);
-	const candidates = scene.zones.flatMap((zone) => {
+	const zones = scene.zones.flatMap((zone): PlacementZone[] => {
 		const bounds = {
 			minX: Math.ceil(zone.x * dimensions.width),
 			minY: Math.ceil(zone.y * dimensions.height),
 			maxX: Math.floor((zone.x + zone.width) * dimensions.width),
 			maxY: Math.floor((zone.y + zone.height) * dimensions.height),
 		};
-		const w = bounds.maxX - bounds.minX,
-			h = bounds.maxY - bounds.minY;
-		// A narrow shelf that cannot hold even an 80px rotating sprite is
-		// safer left empty than rendered on the illustrated wall or face.
+		const w = bounds.maxX - bounds.minX;
+		const h = bounds.maxY - bounds.minY;
+		// Keep enough space for an 80px rotating sprite and a safe edge gap.
 		if (zone.contact) {
-			if (w < 132 || h < 20 || bounds.minY < sizeBase * 0.75) return [];
+			if (
+				w < 132 ||
+				h < 20 ||
+				bounds.minY < sizeBase * 0.75 ||
+				bounds.maxY < 80 * Math.SQRT2 + 12 ||
+				bounds.minY > dimensions.height - spriteRadius(80) - 11
+			)
+				return [];
 		} else if (Math.min(w, h) < 132) return [];
-		// Shallow tables carry a whole projected object above the top, so
-		// use equivalent playable area rather than literal tabletop area.
+		// Contact surfaces are essentially horizontal strips: size their
+		// allocation by usable width, not the tiny projected top height.
+		const area =
+			Math.max(sizeBase * 0.5, w - sizeBase * 0.65) *
+			(zone.contact
+				? Math.max(h, sizeBase * 1.2)
+				: Math.max(sizeBase * 0.5, h - sizeBase * 0.65));
 		return [
-			{
-				bounds,
-				area: w * (zone.contact ? Math.max(h, sizeBase * 1.2) : h),
-				contact: zone.contact,
-			},
+			{ bounds, contact: zone.contact === true, area, items: [], target: 0 },
 		];
 	});
-	if (!candidates.length) return;
-	const totalArea = candidates.reduce(
-		(sum, candidate) => sum + candidate.area,
-		0,
-	);
-	const goal = clamp(4, 14, Math.round(4 + total / 9));
-	const groups = candidates.map(({ bounds, area, contact }) => {
-		const count = clamp(1, 5, Math.round((goal * area) / totalArea));
-		if (contact) {
-			const width = bounds.maxX - bounds.minX;
-			const columns = Math.min(
-				count,
-				Math.max(1, Math.floor(width / (sizeBase * 1.55))),
-			);
-			return Array.from({ length: columns }, (_, i): Pile => {
-				const b = {
-					...bounds,
-					minX: Math.ceil(bounds.minX + (width * i) / columns),
-					maxX: Math.floor(bounds.minX + (width * (i + 1)) / columns),
-				};
-				return {
-					bounds: b,
-					center: { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 },
-					items: [],
-					contact: dimensions,
-				};
-			});
+	if (!zones.length) return;
+	// Give small tables a presence, then apportion the rest of the objects
+	// to wider surfaces. Every candidate gets at least one object if possible.
+	for (let i = 0; i < total; i++) {
+		let best = zones[0]!;
+		for (const zone of zones) {
+			if (
+				(best.target > 0 && zone.target === 0) ||
+				((best.target === 0) === (zone.target === 0) &&
+					zone.area ** 0.65 / (zone.target + 0.8) >
+						best.area ** 0.65 / (best.target + 0.8))
+			)
+				best = zone;
 		}
-		return makePiles(bounds, total, sizeBase * 1.05, random, count);
-	});
-	// Round-robin over every zone first, then revisit subdivisions of broad
-	// floors/counters, so small but valid shelves also get objects.
-	const piles: Pile[] = [];
-	for (let i = 0; i < Math.max(...groups.map((group) => group.length)); i++) {
-		for (const group of groups) {
-			const pile = group[i];
-			if (pile) piles.push(pile);
-		}
+		best.target++;
 	}
-	return { scene, dimensions, piles, sizeBase };
+	return { scene, dimensions, zones, sizeBase };
 }
 
 /** Circumscribed radius guarantees even a rotated sprite stays on the surface. */
@@ -1235,6 +1234,227 @@ const UPRIGHT_TYPES = new Set([
 	"drum",
 ]);
 
+type PlacementZone = {
+	bounds: PlayBounds;
+	contact: boolean;
+	area: number;
+	items: BoardItem[];
+	target: number;
+};
+
+type SceneCandidate = {
+	zone: PlacementZone;
+	x: number;
+	y: number;
+	size: number;
+	score: number;
+	coverage: number;
+};
+
+/** Sample the full legal centre range (rather than clamp anchor-relative
+ * offsets to the edge of a little pile). The contact rule also keeps a mug
+ * or bottle standing on the actual pictured tabletop instead of the wall. */
+function sceneCenterBounds(
+	dimensions: Dimensions,
+	zone: PlacementZone,
+	item: BoardItem,
+	rows?: readonly number[],
+): PlayBounds | undefined {
+	const pad = Math.ceil(spriteRadius(item.size) + 8);
+	const b = zone.bounds;
+	const shape = zone.contact ? contactGeometry(item, rows) : undefined;
+	const result = shape
+		? {
+				minX: Math.max(pad, Math.ceil(b.minX - shape.minX + 3)),
+				maxX: Math.min(
+					dimensions.width - pad,
+					Math.floor(b.maxX - shape.maxX - 3),
+				),
+				minY: Math.max(pad, Math.ceil(b.minY - shape.maxY + 3)),
+				maxY: Math.min(
+					dimensions.height - pad,
+					Math.floor(b.maxY - shape.maxY - 3),
+				),
+			}
+		: {
+				minX: b.minX + pad,
+				maxX: b.maxX - pad,
+				minY: b.minY + pad,
+				maxY: b.maxY - pad,
+			};
+	if (result.minX > result.maxX || result.minY > result.maxY) return;
+	return result;
+}
+
+function sampleScenePlacement(
+	plan: ScenePlan,
+	item: BoardItem,
+	desiredSize: number,
+	rows: readonly number[] | undefined,
+	placed: readonly BoardItem[],
+	silhouettes: ReadonlyMap<string, Silhouette>,
+	random: Random,
+): SceneCandidate {
+	// A minority permits gentle physical overlap with unlike items.
+	// No point needs a pile anchor; even these objects compete for the
+	// entire surface, not a narrow clump around an arbitrary centre.
+	const looseOverlap = random() < 0.2;
+	const desiredSpacing = looseOverlap
+		? 0.91 + random() * 0.2
+		: 1.25 + random() * 0.4;
+	let best: SceneCandidate | undefined;
+	// A target is a soft quota, not a reason to bury an item on a busy
+	// shelf. Revisit otherwise-full zones when all allocated candidates
+	// would be more than 40% covered. This keeps rare crowded rooms legible.
+	for (let pass = 0; pass < 2 && (!best || best.coverage > 0.4); pass++) {
+		for (const zone of plan.zones) {
+			const full = zone.items.length >= zone.target;
+			if (pass === 0 ? full : !full) continue;
+			const width = zone.bounds.maxX - zone.bounds.minX;
+			const height = zone.bounds.maxY - zone.bounds.minY;
+			const maxSize = Math.floor(
+				(Math.min(width, zone.contact ? Infinity : height) / 2 - 9) /
+					Math.SQRT1_2,
+			);
+			const size = Math.min(
+				zone.contact
+					? Math.max(80, Math.round(desiredSize * 0.86))
+					: desiredSize,
+				maxSize,
+			);
+			if (size < 80) continue;
+			let probe = { ...item, size };
+			let b = sceneCenterBounds(plan.dimensions, zone, probe, rows);
+			if (!b && size > 80) {
+				probe = { ...probe, size: 80 };
+				b = sceneCenterBounds(plan.dimensions, zone, probe, rows);
+			}
+			if (!b) continue;
+			const sameZone = zone.items.filter(
+				(other) => other.typeId === item.typeId,
+			).length;
+			const exactZone = zone.items.filter(
+				(other) =>
+					other.typeId === item.typeId && other.variant === item.variant,
+			).length;
+			const anchors = looseOverlap
+				? zone.items.filter((other) => other.typeId !== item.typeId)
+				: [];
+			for (let attempt = 0; attempt < 26; attempt++) {
+				// Uniform random sampling without a grid or centre bias:
+				// most probes are uniformly scattered over the whole zone.
+				// A few check an unlike neighbor for a readable loose overlap.
+				let x = integer(random, b.minX, b.maxX);
+				let y = integer(random, b.minY, b.maxY);
+				if (anchors.length && attempt >= 20) {
+					const anchor = choose(random, anchors);
+					const angle = random() * Math.PI * 2;
+					const radius =
+						((anchor.size + probe.size) / 2) * (0.68 + random() * 0.4);
+					x = Math.round(anchor.x + Math.cos(angle) * radius);
+					y = Math.round(anchor.y + Math.sin(angle) * radius);
+					if (x < b.minX || x > b.maxX || y < b.minY || y > b.maxY) continue;
+				}
+				const point = { ...probe, x, y };
+				let nearest = Infinity;
+				let matching = Infinity;
+				let identical = Infinity;
+				for (const other of placed) {
+					const d = distance(point, other) / ((point.size + other.size) / 2);
+					nearest = Math.min(nearest, d);
+					if (other.typeId === point.typeId) {
+						matching = Math.min(matching, d);
+						if (other.variant === point.variant)
+							identical = Math.min(identical, d);
+					}
+				}
+				const coverage =
+					nearest < 1.42
+						? coveredFraction(point, rows, placed, silhouettes)
+						: 0;
+				const naturalOverlap =
+					looseOverlap && coverage > 0.055 && coverage < 0.24 ? 0.7 : 0;
+				// Strong nearest-neighbor repulsion, especially for matching
+				// types/patterns, but saturating scores permit uneven spacing.
+				// Avoid obscured items even near the maximum room population.
+				const score =
+					Math.min(nearest, desiredSpacing) * 2.6 -
+					Math.max(0, 0.73 - nearest) * 5.5 +
+					Math.min(matching, 3.8) * 0.6 -
+					Math.max(0, 1.75 - matching) * 5.2 +
+					Math.min(identical, 4.6) * 0.22 -
+					Math.max(0, 2.2 - identical) * 3.2 -
+					Math.max(0, coverage - 0.24) * 14 -
+					coverage * (looseOverlap ? 0.4 : 2.3) +
+					naturalOverlap -
+					sameZone * 0.55 -
+					exactZone * 0.48 +
+					(1 - zone.items.length / Math.max(1, zone.target)) * 0.4 +
+					(zone.items.length === 0 ? 0.26 : 0) +
+					random() * 0.34;
+				// A legible placement always wins over a hidden one,
+				// regardless of otherwise desirable category spacing.
+				if (
+					!best ||
+					(coverage <= 0.4 && best.coverage > 0.4) ||
+					(coverage <= 0.4 === best.coverage <= 0.4 && score > best.score)
+				)
+					best = { zone, x, y, size: probe.size, score, coverage };
+			}
+		}
+	}
+	return requireValue(best, "No legal sprite position on an authored surface.");
+}
+
+function layOutScene(
+	level: LevelDefinition,
+	solution: readonly string[],
+	random: Random,
+	types: readonly ItemType[],
+	plan: ScenePlan,
+): void {
+	const byId = itemMap(level);
+	const typeMap = new Map(types.map((type) => [type.typeId, type]));
+	const silhouettes = new Map<string, Silhouette>();
+	const placed: BoardItem[] = [];
+	for (let index = 0; index < solution.length; index++) {
+		const item = requireValue(
+			byId.get(solution[index]!),
+			"Unknown witness item.",
+		);
+		const desiredSize = Math.round(plan.sizeBase * (0.88 + random() * 0.24));
+		const tilt = UPRIGHT_TYPES.has(item.typeId) ? 12 : 38;
+		item.angle = integer(random, -tilt, tilt);
+		const path = typeMap.get(item.typeId)?.variants[item.variant];
+		const rows = path ? SPRITE_MASKS[path] : undefined;
+		const { zone, x, y, size } = sampleScenePlacement(
+			plan,
+			item,
+			desiredSize,
+			rows,
+			placed,
+			silhouettes,
+			random,
+		);
+		Object.assign(item, { x, y, size, layer: level.items.length - index });
+		const shape = rows?.length === 16 ? silhouette(item, rows) : undefined;
+		if (shape) silhouettes.set(item.id, shape);
+		// Witness order is still painter order: all blockers precede the
+		// lower object in the same guaranteed no-booster completion path.
+		item.blockedBy = placed
+			.filter((blocker) => {
+				const upper = silhouettes.get(blocker.id);
+				return shape && upper
+					? silhouetteOverlap(shape, upper)
+					: overlaps(item, blocker);
+			})
+			.map((blocker) => blocker.id);
+		zone.items.push(item);
+		placed.push(item);
+	}
+	level.items.sort((a, b) => a.layer - b.layer);
+}
+
 function layOut(
 	level: LevelDefinition,
 	solution: readonly string[],
@@ -1242,7 +1462,6 @@ function layOut(
 	random: Random,
 	bounds: PlayBounds,
 	types: readonly ItemType[],
-	plan?: ScenePlan,
 ): void {
 	const byId = itemMap(level);
 	const typeMap = new Map(types.map((type) => [type.typeId, type]));
@@ -1253,15 +1472,17 @@ function layOut(
 		((bounds.maxX - bounds.minX) * (bounds.maxY - bounds.minY)) /
 			(level.width * level.height),
 	);
-	const sizeBase =
-		plan?.sizeBase ?? clamp(104, 174, 218 - total * 1.47) * areaScale;
+	const sizeBase = clamp(104, 174, 218 - total * 1.47) * areaScale;
 	const maxSize = Math.floor(
 		(Math.min(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY) / 2 - 10) /
 			Math.SQRT1_2,
 	);
-	const piles =
-		plan?.piles ??
-		makePiles(bounds, total, Math.min(sizeBase * 1.12, maxSize), random);
+	const piles = makePiles(
+		bounds,
+		total,
+		Math.min(sizeBase * 1.12, maxSize),
+		random,
+	);
 
 	for (let index = 0; index < solution.length; index++) {
 		const id = requireValue(solution[index], "Missing witness step.");
@@ -1298,7 +1519,6 @@ function layOut(
 			parked,
 			silhouettes,
 			level.number,
-			plan ? placed : undefined,
 		);
 		item.x = point.x;
 		item.y = point.y;
@@ -1322,8 +1542,7 @@ function layOut(
 		placed.push(item);
 	}
 	level.items.sort((a, b) => a.layer - b.layer);
-	if (!plan)
-		level.surfaces = surfacesForPiles(piles, bounds, random, level.height);
+	level.surfaces = surfacesForPiles(piles, bounds, random, level.height);
 }
 
 /**
@@ -1363,7 +1582,6 @@ export function generateLevel(
 				scene,
 				quotas.reduce((sum, q) => sum + q.target, 0),
 				level,
-				seededRandom(`${SCENE_ENGINE_VERSION}:${theme.id}:${level}:zones`),
 			);
 			if (plan) break;
 		}
@@ -1382,7 +1600,7 @@ export function generateLevel(
 		themeId: theme.id,
 		number: level,
 		...dimensions,
-		items: makeItemPool(quotas, types, itemRandom),
+		items: makeItemPool(quotas, types, itemRandom, !!plan),
 		quotas,
 		solution: [],
 		...(plan ? { sceneId: plan.scene.id } : {}),
@@ -1392,6 +1610,7 @@ export function generateLevel(
 	const bounds = plan
 		? { minX: 0, minY: 0, maxX: dimensions.width, maxY: dimensions.height }
 		: playBounds(theme, dimensions);
-	layOut(definition, solution, parked, layoutRandom, bounds, types, plan);
+	if (plan) layOutScene(definition, solution, layoutRandom, types, plan);
+	else layOut(definition, solution, parked, layoutRandom, bounds, types);
 	return definition;
 }

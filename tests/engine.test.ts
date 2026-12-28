@@ -691,7 +691,7 @@ function verifySceneBoard(
 	scene: SceneDefinition,
 	theme?: ThemeDefinition,
 ): void {
-	expect(level.seed.startsWith("cc5:")).toBe(true);
+	expect(level.seed.startsWith("cc6:")).toBe(true);
 	expect(level.sceneId).toBe(scene.id);
 	expect(level.surfaces).toBeUndefined();
 	expect(
@@ -719,6 +719,108 @@ function verifySceneBoard(
 	}
 	expect(state.completed).toBe(true);
 }
+
+describe("natural room distribution", () => {
+	test("items fill whole surfaces instead of tiny clumps, with repeated categories spread apart", () => {
+		for (const number of [1, 2, 15, 1000, 100000]) {
+			let crowded = 0,
+				matchingNeighbors = 0,
+				count = 0;
+			let totalNearest = 0,
+				totalNearestMatch = 0,
+				partiallyBlocked = 0;
+			let identicalNeighbors = 0;
+			let categories = 0,
+				categoryZones = 0;
+			for (const theme of themes) {
+				const board = generateFromCatalog(theme, number);
+				const scene = sceneById(board.sceneId)!;
+				const zoneFor = (item: BoardItem) => {
+					const path = theme.items.find((type) => type.typeId === item.typeId)
+						?.variants[item.variant];
+					return scene.zones.find((zone) =>
+						itemTouchesZone(
+							board,
+							item,
+							zone,
+							path ? SPRITE_MASKS[path] : undefined,
+						),
+					)?.id;
+				};
+				for (const typeId of new Set(board.items.map((item) => item.typeId))) {
+					categoryZones += new Set(
+						board.items.filter((item) => item.typeId === typeId).map(zoneFor),
+					).size;
+					categories++;
+				}
+				for (const item of board.items) {
+					const nearest = (matches: (other: BoardItem) => boolean) =>
+						Math.min(
+							...board.items
+								.filter((other) => item !== other && matches(other))
+								.map(
+									(other) =>
+										Math.hypot(item.x - other.x, item.y - other.y) /
+										((item.size + other.size) / 2),
+								),
+						);
+					const neighborDistance = nearest(() => true);
+					const matchDistance = nearest(
+						(other) => other.typeId === item.typeId,
+					);
+					crowded += Number(neighborDistance < 0.75);
+					matchingNeighbors += Number(matchDistance < 1.5);
+					identicalNeighbors += Number(
+						nearest(
+							(other) =>
+								other.typeId === item.typeId && other.variant === item.variant,
+						) < 2.0,
+					);
+					partiallyBlocked += Number(item.blockedBy.length > 0);
+					totalNearest += neighborDistance;
+					totalNearestMatch += matchDistance;
+					count++;
+				}
+			}
+			// The old pile generator had ~97% of all items less than .75
+			// sprite widths apart and nearly half of same-type items within
+			// 1.5 widths by high levels. A relaxed board should be measurably
+			// more dispersed even at the bounded maximum item count.
+			expect(crowded / count).toBeLessThan(number <= 2 ? 0.27 : 0.5);
+			expect(totalNearest / count).toBeGreaterThan(number <= 2 ? 1.0 : 0.85);
+			expect(matchingNeighbors / count).toBeLessThan(number <= 2 ? 0.12 : 0.22);
+			expect(totalNearestMatch / count).toBeGreaterThan(
+				number <= 2 ? 3.4 : 3.0,
+			);
+			expect(identicalNeighbors / count).toBeLessThan(0.08);
+			expect(categoryZones / categories).toBeGreaterThan(
+				number <= 2 ? 2.6 : 3.3,
+			);
+			// Keep a few readable physical overlaps, without enforcing the
+			// old minimum pile count that caused almost every item to clump.
+			expect(partiallyBlocked / count).toBeGreaterThan(0.035);
+			expect(partiallyBlocked / count).toBeLessThan(0.24);
+		}
+	});
+	test("available patterns cycle fairly instead of repeating accidentally", () => {
+		for (const theme of themes) {
+			for (const number of [1, 2, 15, 1000]) {
+				const board = generateFromCatalog(theme, number);
+				for (const type of theme.items) {
+					const tally = type.variants.map(
+						(_, index) =>
+							board.items.filter(
+								(item) => item.typeId === type.typeId && item.variant === index,
+							).length,
+					);
+					expect(Math.max(...tally) - Math.min(...tally)).toBeLessThanOrEqual(
+						1,
+					);
+				}
+			}
+		}
+	});
+});
 
 describe("illustrated room scenes", () => {
 	const t = theme("room-scene-fixture");
@@ -890,9 +992,6 @@ describe("illustrated room scenes", () => {
 						expect(
 							occupied.filter((zone) => zone.kind === "desk").length,
 						).toBeGreaterThanOrEqual(3);
-					expect(
-						board.items.filter((item) => item.blockedBy.length).length,
-					).toBeGreaterThanOrEqual(Math.floor(board.items.length / 3));
 				}
 			}
 		}

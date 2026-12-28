@@ -63,6 +63,10 @@ describe("modular visual assets", () => {
     expect(totalBytes).toBeLessThan(15 * 1024 * 1024);
   });
 
+  // This sweep generates each board twice (176 generations across 11
+  // illustrated rooms and eight difficulty levels), then replays every
+  // witness. The bounded scene placement search is intentionally more
+  // thorough than the old pile layout; allow the full sweep on slower CI.
   test("actual art catalogs support deterministic no-boost boards at every difficulty", () => {
     for (const theme of themes) {
       for (const n of [1, 3, 12, 60, 250, 1000, 10000, 100000]) {
@@ -83,5 +87,5 @@ describe("modular visual assets", () => {
         expect(state.completed).toBe(true);
       }
     }
-  });
+  }, 30_000);
 });

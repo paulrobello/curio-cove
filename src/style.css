@@ -239,10 +239,6 @@ svg {
 	gap: 6px;
 	flex: none;
 }
-.room-heading {
-	justify-content: space-between;
-	gap: 8px;
-}
 .room-no,
 .overline {
 	font-size: 9px;
@@ -252,10 +248,6 @@ svg {
 	display: flex;
 	align-items: center;
 	gap: 6px;
-}
-.room-line {
-	width: 17px;
-	border-top: 2px solid var(--ac);
 }
 h1,
 h2,
@@ -270,21 +262,6 @@ h1 {
 		serif;
 	letter-spacing: -0.9px;
 	margin-top: 3px;
-}
-.progress-count {
-	white-space: nowrap;
-	font-size: 13px;
-	color: var(--sub);
-	font-variant-numeric: tabular-nums;
-	align-self: flex-end;
-	padding-bottom: 2px;
-}
-.progress-count b {
-	color: var(--ink);
-	font-weight: 750;
-}
-.progress-count small {
-	font-size: 12px;
 }
 .progress-track {
 	height: 5px;
@@ -353,82 +330,6 @@ h1 {
 	--edge: #b66e61;
 	--face: #e8a28b;
 	--wire: #ad756a;
-}
-.basket-liner {
-	position: relative;
-	margin: 0 1px -4px;
-	padding: 3px 5px 7px;
-	display: flex;
-	gap: 2px;
-	align-items: center;
-	justify-content: center;
-	border: 1px solid var(--edge);
-	border-radius: 10px 10px 6px 6px;
-	background:
-		linear-gradient(158deg, #ffffffe0, transparent 45%), var(--lining);
-	box-shadow: inset 0 2px 0 #ffffff9c;
-	min-height: 47px;
-}
-.basket-liner img {
-	width: 30%;
-	height: 35px;
-	object-fit: contain;
-	filter: drop-shadow(0 1px 1px #493a3c3b);
-}
-.basket-liner > div {
-	min-width: 0;
-	text-align: center;
-}
-.basket-liner strong {
-	font-size: clamp(10px, 2.65vw, 13px);
-	line-height: 1.08;
-	display: block;
-	font-weight: 800;
-	text-wrap: balance;
-	overflow-wrap: anywhere;
-}
-.basket-liner b {
-	display: block;
-	font-size: 14px;
-	line-height: 1.1;
-	font-weight: 800;
-	font-variant-numeric: tabular-nums;
-}
-.basket-liner em {
-	font-style: normal;
-	color: #776c58;
-	font-weight: 450;
-	font-size: 0.85em;
-}
-.basket-lip {
-	position: relative;
-	height: 14px;
-	margin: 0 2px;
-	border: 1px solid var(--edge);
-	border-top-width: 2px;
-	border-radius: 3px 3px 8px 8px;
-	box-shadow: inset 0 1px 0 #fffcab66;
-	background:
-		repeating-linear-gradient(19deg, transparent 0 5px, #ffffff30 5px 6px),
-		repeating-linear-gradient(161deg, transparent 0 5px, #48311915 5px 6px),
-		var(--face);
-	display: grid;
-	place-items: center;
-}
-.basket-lip span {
-	margin-top: -1px;
-	display: flex;
-	gap: 3px;
-}
-.basket-lip i {
-	border-radius: 50%;
-	width: 4px;
-	height: 4px;
-	background: #fff9dd;
-	box-shadow: 0 0 0 1px var(--wire);
-}
-.basket-lip i.done {
-	background: #294b39;
 }
 .all-filled {
 	grid-column: 1 / -1;
@@ -557,15 +458,6 @@ h1 {
 	pointer-events: none;
 	z-index: 30;
 }
-.scene-controls {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	flex: none;
-	gap: 8px;
-	min-height: 46px;
-	padding-left: 3px;
-}
 .zoom-bar {
 	display: flex;
 	align-items: center;
@@ -614,18 +506,6 @@ h1 {
 	font-weight: 650;
 	text-align: center;
 	box-shadow: 0 3px 8px #12322533;
-}
-.holding {
-	border-radius: 12px;
-	border: 1px solid var(--line);
-	background: linear-gradient(135deg, var(--paper2), var(--tray));
-	padding: 6px 8px 7px;
-	box-shadow: 0 2px 0 var(--faint);
-	flex: none;
-}
-.holding .section-label {
-	margin-bottom: 5px;
-	font-size: 12px;
 }
 .tray {
 	display: grid;
@@ -935,21 +815,8 @@ dialog::backdrop {
 		padding: 8px 2px 0 0;
 		gap: 12px;
 	}
-	.room-heading {
-		display: block;
-	}
 	.room-no {
 		font-size: 10px;
-	}
-	.room-heading h1 {
-		font-size: clamp(32px, 4vw, 45px);
-		margin: 11px 0;
-		max-width: 8em;
-		line-height: 1.02;
-		letter-spacing: -1.8px;
-	}
-	.progress-count {
-		font-size: 15px;
 	}
 	.progress-track {
 		height: 6px;
@@ -961,33 +828,6 @@ dialog::backdrop {
 		grid-template-columns: 1fr;
 		gap: 10px;
 		margin-top: 10px;
-	}
-	.basket-liner {
-		padding: 7px 15px 10px;
-		justify-content: flex-start;
-		gap: 10px;
-	}
-	.basket-liner img {
-		width: 40px;
-		height: 40px;
-	}
-	.basket-liner > div {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		flex: 1;
-		gap: 5px;
-		text-align: left;
-	}
-	.basket-liner strong {
-		font-size: 14px;
-	}
-	.basket-liner b {
-		font-size: 16px;
-		white-space: nowrap;
-	}
-	.basket-lip {
-		height: 13px;
 	}
 	.desk-note {
 		display: flex;
@@ -1018,9 +858,6 @@ dialog::backdrop {
 	}
 	.workbench {
 		gap: 9px;
-	}
-	.holding {
-		padding: 8px 11px;
 	}
 	.tray {
 		gap: 7px;
@@ -1053,17 +890,6 @@ dialog::backdrop {
 	.orders {
 		margin-top: 0;
 	}
-	.room-heading h1 {
-		font-size: 28px;
-		margin: 5px 0;
-	}
-	.basket-liner {
-		min-height: 37px;
-		padding: 3px 12px 7px;
-	}
-	.basket-liner img {
-		height: 32px;
-	}
 	.mast {
 		padding-bottom: 6px;
 	}
@@ -1084,18 +910,6 @@ dialog::backdrop {
 	.baskets {
 		gap: 8px;
 		margin-top: 7px;
-	}
-	.basket-liner {
-		min-height: 54px;
-	}
-	.basket-liner img {
-		height: 39px;
-	}
-	.basket-lip {
-		height: 15px;
-	}
-	.holding {
-		padding: 8px 10px;
 	}
 	.workbench {
 		gap: 9px;
@@ -1132,28 +946,11 @@ dialog::backdrop {
 	.room-no {
 		font-size: 8px;
 	}
-	.room-heading h1 {
-		font-size: 19px;
-		margin-top: 0;
-	}
-	.basket-liner {
-		min-height: 31px;
-		padding-top: 1px;
-	}
-	.basket-liner img {
-		height: 26px;
-	}
-	.basket-lip {
-		height: 10px;
-	}
 	.orders {
 		margin-top: 0;
 	}
 	.baskets {
 		margin-top: 2px;
-	}
-	.holding {
-		padding: 3px 8px;
 	}
 	.slot {
 		height: 25px;
@@ -1306,23 +1103,8 @@ dialog::backdrop {
 	.tool-row button {
 		min-height: 31px;
 	}
-	.room-heading h1 {
-		font-size: 23px;
-	}
 	.baskets {
 		gap: 4px;
-	}
-	.basket-liner {
-		min-height: 28px;
-	}
-	.basket-liner img {
-		height: 25px;
-	}
-	.basket-lip {
-		height: 8px;
-	}
-	.holding {
-		padding: 3px 7px;
 	}
 	.section-label {
 		font-size: 12px;
@@ -1342,9 +1124,6 @@ dialog::backdrop {
 /* The navigation strip never covers a selectable piece; preserve the actual search
    area on short landscape screens by reducing noninteractive vertical spacing. */
 @media (max-height: 600px) {
-	.scene-controls {
-		min-height: 46px;
-	}
 	.workbench {
 		gap: 3px;
 	}
@@ -1805,4 +1584,448 @@ dialog::backdrop {
 	color: var(--ink);
 	margin: 3px 0 0;
 	font-variant-numeric: tabular-nums;
+}
+
+/* A compact field kit: one nameplate, a row of illustrated sorting tickets,
+   the room, and a two-line tool dock. The dock occupies its own layout space,
+   not a pixel of the pannable scene. */
+.mast {
+	justify-content: flex-start;
+}
+.room-heading {
+	flex: 1;
+	min-width: 0;
+	display: block;
+}
+.room-heading h1 {
+	font:
+		650 clamp(19px, 4.6vw, 25px) / 1.08 Georgia,
+		serif;
+	letter-spacing: -0.65px;
+	margin: 2px 0 0;
+}
+.room-no {
+	gap: 3px;
+	font-size: 9px;
+	font-weight: 800;
+	letter-spacing: 1.1px;
+}
+.cove-label {
+	text-transform: uppercase;
+}
+.header-tools {
+	flex: none;
+}
+.orders-heading,
+.find-label,
+.room-progress,
+.tray-label strong {
+	display: flex;
+	align-items: center;
+}
+.orders-heading {
+	justify-content: space-between;
+	gap: 6px;
+}
+.find-label {
+	gap: 4px;
+	font-size: 12px;
+	line-height: 1.2;
+	font-weight: 750;
+	color: var(--ink);
+}
+.find-label .ico {
+	width: 16px;
+	height: 16px;
+}
+.room-progress {
+	gap: 6px;
+}
+.progress-count {
+	color: var(--sub);
+	white-space: nowrap;
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+}
+.progress-count b {
+	color: var(--ink);
+	font-weight: 750;
+}
+.progress-track {
+	width: 35px;
+	height: 3px;
+}
+.basket {
+	overflow: hidden;
+	display: flex;
+	flex-direction: column;
+	border: 1px solid var(--edge);
+	border-radius: 8px 8px 9px 9px;
+	background: linear-gradient(160deg, #fffdf6, var(--lining));
+	color: #342d23;
+	filter: none;
+}
+.pattern-strip {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	gap: 1px;
+	min-width: 0;
+	padding: 1px 2px 0;
+}
+.pattern-strip img {
+	display: block;
+	width: min(30%, 39px);
+	height: 33px;
+	min-width: 0;
+	object-fit: contain;
+	filter: drop-shadow(0 1px 1px #3b301f39);
+}
+.pattern-more {
+	flex: none;
+	align-self: center;
+	color: #53442f;
+	font-size: 10px;
+	font-variant-numeric: tabular-nums;
+	font-weight: 750;
+	line-height: 1;
+}
+.basket-caption {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	justify-content: space-between;
+	gap: 3px;
+	padding: 2px 6px 3px;
+	border-top: 1px solid color-mix(in srgb, var(--wire) 55%, transparent);
+	background: color-mix(in srgb, var(--face) 57%, #fffaed);
+}
+.basket-caption strong {
+	font-size: clamp(11px, 2.7vw, 13px);
+	font-weight: 750;
+	line-height: 1.08;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.quota-count {
+	flex: none;
+	white-space: nowrap;
+	font-size: 12px;
+	font-weight: 800;
+	font-variant-numeric: tabular-nums;
+}
+.quota-count i {
+	font-style: normal;
+	margin: 0 1px;
+	font-weight: 500;
+	opacity: 0.75;
+}
+.holding {
+	flex: none;
+	display: grid;
+	align-items: center;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 7px;
+	padding: 3px 2px;
+	border-block: 1px solid var(--line);
+}
+.tray-label {
+	display: grid;
+	gap: 2px;
+}
+.tray-label strong {
+	gap: 3px;
+	font-size: 12px;
+	line-height: 1;
+}
+.tray-label small {
+	font-size: 11px;
+	color: var(--sub);
+	font-variant-numeric: tabular-nums;
+}
+.tray {
+	grid-template-columns: repeat(var(--slots, 6), minmax(29px, 1fr));
+	gap: 4px;
+	min-width: 0;
+}
+.tray:has(.add-slot) {
+	grid-template-columns: repeat(calc(var(--slots) - 1), minmax(29px, 1fr)) minmax(
+			44px,
+			1fr
+		);
+}
+.slot,
+.slot.add-slot {
+	height: 44px;
+}
+.slot.add-slot {
+	min-width: 44px;
+}
+.action-dock {
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+}
+.scene-controls {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	flex: none;
+}
+.zoom-bar,
+.tool-row {
+	border: 0;
+	box-shadow: none;
+	background: transparent;
+	gap: 0;
+}
+.zoom-bar button,
+.tool-row button {
+	background: transparent;
+	border: 0;
+	border-radius: 7px;
+	min-height: 44px;
+	min-width: 44px;
+}
+.zoom-bar button + button {
+	border: 0;
+}
+.zoom-bar button:focus-visible {
+	outline-offset: -3px;
+}
+.tool-row {
+	gap: 3px;
+	align-items: center;
+}
+.tool-row button {
+	padding: 3px 7px;
+	gap: 4px;
+}
+.tool-row #undo,
+.tool-row #hint {
+	flex: none;
+}
+.tool-row #hint {
+	background: var(--wash);
+}
+.tool-row #hint small {
+	padding-left: 4px;
+}
+.tool-row .help-button {
+	background: transparent;
+	border: 0;
+}
+.tool-row small .ico {
+	flex: none;
+}
+.pan-cue {
+	display: none;
+}
+@media (max-width: 759px) {
+	.cabinet {
+		padding: calc(3px + env(safe-area-inset-top))
+			max(8px, env(safe-area-inset-right)) max(3px, env(safe-area-inset-bottom))
+			max(8px, env(safe-area-inset-left));
+		gap: 3px;
+	}
+	.mast {
+		gap: 6px;
+		padding: 0;
+		border: 0;
+		min-height: 44px;
+	}
+	.wordmark {
+		flex: none;
+		gap: 0;
+	}
+	.wordmark span {
+		display: none;
+	}
+	.emblem {
+		width: 31px;
+		height: 32px;
+	}
+	.header-tools {
+		gap: 2px;
+	}
+	.settings-btn {
+		height: 44px;
+	}
+	.play-layout {
+		gap: 5px;
+	}
+	.supply {
+		gap: 0;
+		padding: 0;
+	}
+	.orders {
+		margin: 0;
+	}
+	.baskets {
+		margin-top: 3px;
+		gap: 5px;
+	}
+	.workbench {
+		gap: 3px;
+	}
+	.stage {
+		margin-inline: -6px;
+		border-radius: 6px;
+		border-width: 1px 0;
+		box-shadow: none;
+	}
+	.stage::after {
+		box-shadow: inset 0 1px 2px #38312120;
+	}
+	.holding {
+		padding-block: 1px;
+		border-top: 0;
+	}
+	.action-dock {
+		min-width: 0;
+	}
+	.install-offer {
+		min-height: 46px;
+		padding-block: 0;
+		box-shadow: none;
+	}
+}
+@media (max-width: 370px) {
+	.emblem {
+		width: 27px;
+		height: 29px;
+	}
+	.room-heading h1 {
+		font-size: 17px;
+	}
+	.room-no {
+		font-size: 8px;
+	}
+	.wallet {
+		padding: 4px 6px;
+	}
+	.room-progress {
+		gap: 3px;
+	}
+	.progress-track {
+		width: 22px;
+	}
+	.basket-caption {
+		padding-inline: 3px;
+		gap: 2px;
+	}
+	.pattern-strip img {
+		width: min(28%, 33px);
+		height: 29px;
+	}
+	.tool-row button {
+		padding-inline: 5px;
+	}
+	.tool-row .undo-label {
+		display: none;
+	}
+}
+@media (min-width: 760px) {
+	.cabinet {
+		width: min(96vw, 1140px);
+	}
+	.play-layout {
+		grid-template-columns: clamp(200px, 22%, 245px) minmax(0, 1fr);
+		gap: 14px;
+	}
+	.mast {
+		gap: 20px;
+		padding-bottom: 7px;
+	}
+	.room-heading {
+		padding-left: 15px;
+		border-left: 1px solid var(--line);
+	}
+	.cove-label {
+		display: none;
+	}
+	.orders {
+		margin-top: 0;
+	}
+	.baskets {
+		margin-top: 7px;
+	}
+	.pattern-strip {
+		min-height: 47px;
+		gap: 7px;
+	}
+	.pattern-strip img {
+		width: 43px;
+		height: 42px;
+	}
+	.basket-caption {
+		padding: 4px 9px;
+	}
+	.basket-caption strong {
+		font-size: 13px;
+	}
+	.holding {
+		padding: 3px 0;
+	}
+	.workbench {
+		gap: 5px;
+	}
+	.tray-label {
+		min-width: 55px;
+	}
+	.pattern-more {
+		font-size: 11px;
+	}
+}
+@media (min-width: 960px) {
+	.pan-cue {
+		display: inline-flex;
+		margin-right: 8px;
+	}
+}
+@media (min-width: 760px) and (max-height: 500px) {
+	.cabinet {
+		padding-top: 2px;
+		padding-bottom: 2px;
+	}
+	.mast {
+		gap: 6px;
+		padding-bottom: 0;
+	}
+	.room-heading h1 {
+		font-size: 17px;
+		margin: 0;
+	}
+	.room-heading {
+		padding-left: 6px;
+	}
+	.room-no {
+		font-size: 8px;
+	}
+	.wordmark span {
+		font-size: 18px;
+	}
+	.emblem {
+		width: 27px;
+	}
+	.pattern-strip,
+	.pattern-strip img {
+		height: 29px;
+		min-height: 29px;
+	}
+	.basket-caption {
+		padding-block: 2px;
+	}
+}
+@media (max-width: 350px) {
+	.action-dock,
+	.tool-row {
+		gap: 0;
+	}
+	.tool-row #hint {
+		gap: 3px;
+		padding-inline: 3px;
+	}
 }
