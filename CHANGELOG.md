@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.6.1] - 2026-12-27
+- Settings includes private device-local lifetime play statistics: active time, sessions, sorted items, completed rooms, hints, extra slots, and coins earned. No timers or leaderboards; New Game retains lifetime statistics.
+
 ## [0.6.0] - 2026-12-27
 - Fully illustrated room environments with natural collectible placement on furniture, shelves, counters and floors. New scenes preserve their original perspective and use measured playable areas.
 - Existing saved rooms retain their original background, item layout and progress.

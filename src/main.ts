@@ -3,6 +3,7 @@ import { hasPwaUpdate, applyPwaUpdate } from "./pwa.ts";
 import { createBrowserInstall, type InstallPlatform } from "./install";
 import { CloudInvite, CLOUD_INVITE_DISMISSED_KEY } from "./cloud-invite";
 import { cameraMetrics, constrainAxis } from "./camera";
+import { createStats, formatPlayTime } from "./stats";
 import type {
 	Appearance,
 	BoardItem,
@@ -32,6 +33,7 @@ import {
 	saveProgress,
 	resetLocalWithRecovery,
 	localIsDurable,
+	onBeforeSaveRelease,
 	canWriteLocal,
 	startSaveSession,
 	localSaveStatus,
@@ -41,6 +43,24 @@ import { createCloud } from "./cloud";
 import { playSfx, startMusic, setAudioPreferences } from "./audio";
 
 const install = createBrowserInstall();
+// The game writer lock also protects the device-local stats record. A
+// secondary tab may read it, but never overwrite a newer lifetime total.
+const stats = createStats({
+	storage: (() => {
+		try {
+			const storage = window.localStorage;
+			return {
+				getItem: (key: string) => storage.getItem(key),
+				setItem: (key: string, value: string) => {
+					if (!localIsDurable()) throw Error("Stats writer lock unavailable");
+					storage.setItem(key, value);
+				},
+			};
+		} catch {
+			return null;
+		}
+	})(),
+});
 
 const glyphs: Record<string, string> = {
 	download: '<path d="M12 3v11m-4-4 4 4 4-4M5 14v5h14v-5"/>',
@@ -139,6 +159,7 @@ let panel:
 	| "new-game"
 	| "space"
 	| "help"
+	| "stats"
 	| "install"
 	| "backup"
 	| "conflict"
@@ -225,6 +246,15 @@ function notify(message: string) {
 	clearTimeout(noticeTimer);
 	noticeTimer = window.setTimeout(() => (box.hidden = true), 3600);
 }
+function engageStats() {
+	if (
+		canWriteLocal() &&
+		!unavailablePack &&
+		!panel &&
+		document.visibilityState === "visible"
+	)
+		stats.engage();
+}
 function readOnly() {
 	if (unavailablePack) {
 		notify(
@@ -245,11 +275,18 @@ function owns() {
 	const gained = initialized && !writable && active;
 	writable = active;
 	if (gained) {
+		stats.refresh();
 		const latest = reloadLocal();
 		if (latest && compatible(latest)) applySave(latest);
 		else if (!latest && !unavailablePack) save();
 	}
 	if (initialized) {
+		stats.setForeground(
+			active &&
+				!unavailablePack &&
+				!panel &&
+				document.visibilityState === "visible",
+		);
 		renderHeader();
 		renderInstallOffer();
 		if (panel === "settings" || panel === "new-game") renderPanel();
@@ -1133,6 +1170,7 @@ function paint() {
 }
 function nextRoom() {
 	if (!state.completed || readOnly()) return;
+	engageStats();
 	number++;
 	theme = themes[(number - 1) % themes.length];
 	level = generateLevel(theme, number);
@@ -1144,6 +1182,7 @@ function nextRoom() {
 	$("viewport").focus({ preventScroll: true });
 }
 function accept(r: MoveResult, it?: BoardItem) {
+	engageStats();
 	playSfx(r.sound);
 	if (!r.accepted) {
 		notify(r.reason || "Pick up the item on top first.");
@@ -1159,6 +1198,15 @@ function accept(r: MoveResult, it?: BoardItem) {
 	const keyPick = !!it && tileNodes.get(it.id)?.matches(":focus-visible");
 	const from = it ? tileNodes.get(it.id)?.getBoundingClientRect() : null;
 	state = r.state;
+	if (canWriteLocal() && !unavailablePack)
+		stats.recordMove(level.seed, {
+			beforeSorted: before.sorted,
+			afterSorted: state.sorted,
+			completed: state.completed && !before.completed,
+			reward: completionReward(number),
+			hintUsed: r.sound === "hint",
+			extraSlotUsed: state.capacity > before.capacity,
+		});
 	paint();
 	save();
 	if (state.completed && !before.completed) {
@@ -1227,6 +1275,7 @@ viewport.addEventListener("click", (e) => {
 		return;
 	const item = spriteUnderPointer(e.clientX, e.clientY);
 	if (item) pick(item);
+	else engageStats();
 });
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 function moveView() {
@@ -1281,6 +1330,7 @@ function updateViewport(reset = false) {
 	moveView();
 }
 function zoomTo(newZ: number, x: number, y: number) {
+	engageStats();
 	cameraMode = "custom";
 	let nx = (x - left) / scale,
 		ny = (y - top) / scale;
@@ -1371,6 +1421,7 @@ window.addEventListener("pointermove", (e) => {
 				/* released */
 			}
 		}
+		engageStats();
 		cameraMode = "custom";
 		left += e.clientX - prevX;
 		top += e.clientY - prevY;
@@ -1407,6 +1458,7 @@ viewport.addEventListener(
 				e.clientY - r.y,
 			);
 		} else {
+			engageStats();
 			cameraMode = "custom";
 			left -= e.shiftKey ? e.deltaY : e.deltaX;
 			top -= e.shiftKey ? 0 : e.deltaY;
@@ -1423,6 +1475,7 @@ viewport.addEventListener("keydown", (e) => {
 		ArrowDown: [0, -55],
 	};
 	if (offsets[e.key]) {
+		engageStats();
 		cameraMode = "custom";
 		e.preventDefault();
 		left += offsets[e.key][0];
@@ -1458,12 +1511,14 @@ $("in").onclick = () =>
 $("out").onclick = () =>
 	zoomTo(zoom / 1.25, viewport.clientWidth / 2, viewport.clientHeight / 2);
 $("fit").onclick = () => {
+	engageStats();
 	cameraMode = "fit";
 	zoom = 1;
 	updateViewport(true);
 };
 $("undo").onclick = () => {
 	if (readOnly()) return;
+	engageStats();
 	startMusic();
 	state = undo(state);
 	paint();
@@ -1486,6 +1541,7 @@ const sheet = $<HTMLDialogElement>("sheet");
 function openPanel(which: NonNullable<typeof panel>) {
 	if (!sheet.open) lastFocus = document.activeElement as HTMLElement;
 	panel = which;
+	stats.setForeground(false);
 	renderPanel();
 	if (!sheet.open) sheet.showModal();
 	$("close").focus({ preventScroll: true });
@@ -1496,6 +1552,11 @@ function closePanel() {
 	if (panel === "conflict" && cloud?.status === "preview")
 		cloud.cancelPreview();
 	panel = null;
+	stats.setForeground(
+		canWriteLocal() &&
+			!unavailablePack &&
+			document.visibilityState === "visible",
+	);
 	if (sheet.open) sheet.close();
 	lastFocus?.focus({ preventScroll: true });
 }
@@ -1690,6 +1751,7 @@ function confirmNewGame() {
 		$<HTMLButtonElement>("confirm-new-game").disabled = true;
 		return;
 	}
+	let persisted = false;
 	try {
 		const firstTheme = themes[0],
 			first = generateLevel(firstTheme, 1);
@@ -1704,29 +1766,55 @@ function confirmNewGame() {
 		};
 		// Save the original checkpoint and new room atomically before replacing
 		// the visible board. Account linkage and invite preferences are untouched.
-		const stored = cloud
-			? cloud.resetLocal(next)
-			: resetLocalWithRecovery(next);
-		if (!stored) {
+		persisted = cloud ? cloud.resetLocal(next) : resetLocalWithRecovery(next);
+		if (!persisted) {
 			error.textContent =
 				"Could not save a recovery copy. Your current game has not been reset.";
 			return;
 		}
 		clearTimeout(cloudSyncTimer);
 		applySave(next);
+		stats.newRun();
 		resetSnapshot = null;
 		closePanel();
 		notify("New game started. Room 1 awaits!");
 		if (cloud?.connected) cloudCall(() => cloud!.sync(true));
 	} catch {
-		error.textContent =
-			"Could not start a new game. Your current progress has not been intentionally replaced.";
+		error.textContent = persisted
+			? "The new game was saved. Refresh this page to open it."
+			: "Could not start a new game. Your current progress has not been changed.";
 	}
 }
 function renderPanel() {
 	const title = $("sheet-title"),
 		body = $("sheet-body");
 	if (!panel) return;
+	if (panel === "stats") {
+		title.textContent = "Play stats";
+		if (!canWriteLocal()) stats.refresh();
+		const s = stats.read(),
+			fmt = (n: number) => n.toLocaleString();
+		const origin = stats.storageAvailable()
+			? "On this device · lifetime"
+			: "This visit · storage unavailable";
+		body.innerHTML = `<div class="stats-kicker">${origin}</div><section class="stats-hero"><span>Active play time</span><strong data-stat="playedMs">${esc(formatPlayTime(s.playedMs))}</strong><small>Only time spent actively playing</small></section><dl class="stats-grid">${[
+			["sessions", "Play sessions", s.sessions],
+			["itemsSorted", "Items sorted", s.itemsSorted],
+			["roomsCompleted", "Rooms finished", s.roomsCompleted],
+			["hintsUsed", "Hints used", s.hintsUsed],
+			["extraSlotsAdded", "Extra tray slots", s.extraSlotsAdded],
+			["coinsEarned", "Coins earned", s.coinsEarned],
+		]
+			.map(
+				([key, label, value]) =>
+					`<div><dt>${label}</dt><dd data-stat="${key}">${fmt(Number(value))}</dd></div>`,
+			)
+			.join(
+				"",
+			)}</dl><p>Just for you. There’s no countdown or leaderboard. Starting a new game keeps these stats.</p><button class="primary" id="stats-done">Back to settings</button>`;
+		act("stats-done", () => openPanel("settings"));
+		return;
+	}
 	if (panel === "install") {
 		const guide = installGuidance[install.platform];
 		title.textContent = guide.title;
@@ -1777,6 +1865,7 @@ function renderPanel() {
 			paint();
 			save();
 			closePanel();
+			engageStats();
 			notify("Fresh start. Same room.");
 		});
 		return;
@@ -1855,7 +1944,7 @@ function renderPanel() {
 	const status = cloud?.status || "guest",
 		user = cloud?.accountEmail,
 		local = localSaveStatus();
-	body.innerHTML = `<section class="setting-section"><h3>Appearance</h3><div class="segments" role="group" aria-label="Appearance">${(["auto", "light", "dark"] as Appearance[]).map((x) => `<button data-look="${x}" aria-pressed="${prefs.appearance === x}">${x === "auto" ? "System" : x === "light" ? "Light" : "Dark"}</button>`).join("")}</div></section><section class="setting-section"><h3>Sound</h3>${(["musicVolume", "sfxVolume"] as const).map((k, i) => `<label class="slider-row" for="${k}"><span>${i ? "Sound effects" : "Music"}</span><input id="${k}" type="range" min="0" max="100" value="${Math.round(prefs[k] * 100)}"><output id="${k}-v">${Math.round(prefs[k] * 100)}%</output></label>`).join("")}</section><section class="setting-section"><h3>${ico("cloud")} Saved game</h3><p>${user ? esc(user) + "<br>" : ""}${local === "unavailable" ? "Storage unavailable: progress lasts only in this session. " : local === "invalid" ? "Your previous save couldn’t be read. " : local === "readonly" ? "Read-only: another tab is open. " : ""}${esc(cloudWords[status] || status)}${!cloud ? " Cloud sync isn’t connected in this build." : cloud.connected ? "" : " Sign in with Google to save across devices, or keep playing as a guest."}</p><div class="settings-actions">${cloud ? (cloud.connected && status !== "expired" && status !== "denied" ? `<button id="preview-cloud">Compare saves</button><button id="sync-cloud">Sync now</button><button id="sign-out">Sign out</button>` : '<button id="sign-in">Sign in with Google</button>') : ""}</div></section><div class="settings-actions"><button id="help-settings">How to play</button><button id="restart" ${state.completed ? "disabled" : ""}>${ico("restart")} Restart room</button></div>`;
+	body.innerHTML = `<section class="setting-section"><h3>Appearance</h3><div class="segments" role="group" aria-label="Appearance">${(["auto", "light", "dark"] as Appearance[]).map((x) => `<button data-look="${x}" aria-pressed="${prefs.appearance === x}">${x === "auto" ? "System" : x === "light" ? "Light" : "Dark"}</button>`).join("")}</div></section><section class="setting-section"><h3>Sound</h3>${(["musicVolume", "sfxVolume"] as const).map((k, i) => `<label class="slider-row" for="${k}"><span>${i ? "Sound effects" : "Music"}</span><input id="${k}" type="range" min="0" max="100" value="${Math.round(prefs[k] * 100)}"><output id="${k}-v">${Math.round(prefs[k] * 100)}%</output></label>`).join("")}</section><section class="setting-section"><h3>${ico("cloud")} Saved game</h3><p>${user ? esc(user) + "<br>" : ""}${local === "unavailable" ? "Storage unavailable: progress lasts only in this session. " : local === "invalid" ? "Your previous save couldn’t be read. " : local === "readonly" ? "Read-only: another tab is open. " : ""}${esc(cloudWords[status] || status)}${!cloud ? " Cloud sync isn’t connected in this build." : cloud.connected ? "" : " Sign in with Google to save across devices, or keep playing as a guest."}</p><div class="settings-actions">${cloud ? (cloud.connected && status !== "expired" && status !== "denied" ? `<button id="preview-cloud">Compare saves</button><button id="sync-cloud">Sync now</button><button id="sign-out">Sign out</button>` : '<button id="sign-in">Sign in with Google</button>') : ""}</div></section><div class="settings-actions"><button id="help-settings">How to play</button><button id="view-stats">Play stats</button><button id="restart" ${state.completed ? "disabled" : ""}>${ico("restart")} Restart room</button></div>`;
 	body.querySelectorAll<HTMLButtonElement>("[data-look]").forEach(
 		(b) =>
 			(b.onclick = () => {
@@ -1918,6 +2007,7 @@ function renderPanel() {
 	body.append(resetSection);
 	act("new-game", openNewGame);
 	act("restart", () => openPanel("restart"));
+	act("view-stats", () => openPanel("stats"));
 	act("help-settings", () => openPanel("help"));
 	act("sign-in", () => cloudCall(() => cloud!.signIn()));
 	act("sign-out", () => cloudCall(() => cloud!.signOut()));
@@ -1950,10 +2040,30 @@ function renderPanel() {
 window.addEventListener("curio-update-ready", () => {
 	if (panel === "settings") renderPanel();
 });
+const syncStatsVisibility = () =>
+	stats.setForeground(
+		canWriteLocal() &&
+			!unavailablePack &&
+			document.visibilityState === "visible" &&
+			!panel,
+	);
+document.addEventListener("visibilitychange", syncStatsVisibility);
+window.addEventListener("pageshow", syncStatsVisibility);
+window.addEventListener("pagehide", () => {
+	if (canWriteLocal()) {
+		stats.setForeground(false);
+		stats.flush();
+	}
+});
+onBeforeSaveRelease(() => {
+	stats.setForeground(false);
+	stats.flush();
+});
 startSaveSession(owns);
 resetBoard();
 paint();
 initialized = true;
+syncStatsVisibility();
 owns();
 cloud = unavailablePack
 	? null

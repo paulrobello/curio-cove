@@ -37,6 +37,7 @@ Tap a visible item to sort it into a matching basket. Each basket has a quota; f
 - Relaxed, high-contrast mobile controls, light, dark and automatic appearance, and independent sound/music controls.
 - Installable PWA with a first-play installation offer, an install option in Settings, and offline play after the initial load.
 - Local-first progress with optional Google social sign-in when cloud saves are configured. No login is required to play.
+- Optional Play stats in Settings: device-local lifetime active play time, sessions, items sorted, rooms finished and more. New Game keeps your stats.
 
 ## Install the app
 
