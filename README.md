@@ -17,6 +17,10 @@
 
 [!["Buy Me A Coffee"](https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png)](https://buymeacoffee.com/probello3)
 
+## Screenshots
+
+<img src="docs/gameplay.webp" width="360" alt="Actual mobile Sunny Classroom puzzle with quota baskets, holding tray and zoom controls">
+
 ## How to play
 
 Tap a visible item to sort it into a matching basket. Each basket has a quota; fill it and a new basket appears. Items without an active basket go in the holding tray, which has five slots. When the correct basket opens, matching held items are sorted automatically. Clear the room to earn coins and continue.
@@ -29,7 +33,7 @@ Tap a visible item to sort it into a matching basket. Each basket has a quota; f
 ## Features
 
 - Deterministic, modular puzzle generation, independently illustrated objects, rotating quota baskets, and overlapping layers.
-- A collection of themed rooms, including bright classrooms, antique shops, craft studios, poolside picnics and cozy bakeries.
+- Eleven modular illustrated worlds and 176 distinct collectible sprites, including classrooms, antique shops, craft studios, poolside picnics, bakeries, toy workshops, kitchens, flower shops, lost property, holiday workshops and music studios.
 - Relaxed, high-contrast mobile controls, light, dark and automatic appearance, and independent sound/music controls.
 - Installable PWA with offline play after the initial load.
 - Local-first progress with optional Google social sign-in when cloud saves are configured. No login is required to play.
@@ -56,6 +60,8 @@ The development server runs on loopback. Production hosting builds the static si
 - [Implementation contract](docs/CONTRACT.md)
 - [Bright world asset packs](docs/ASSETS-BRIGHT.md)
 - [Coast world asset packs](docs/ASSETS-COAST.md)
+- [Bright expansion packs](docs/ASSETS-EXPANSION-BRIGHT.md)
+- [Coast expansion packs](docs/ASSETS-EXPANSION-COAST.md)
 - [Cloud save design](docs/CLOUD.md)
 - [Audio](docs/AUDIO.md)
 - [Launch kit](docs/LAUNCH-KIT.md)

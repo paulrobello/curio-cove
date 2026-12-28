@@ -9,6 +9,7 @@ import type {
 	Snapshot,
 	ThemeDefinition,
 } from "./contracts";
+import { SPRITE_MASKS } from "./sprite-masks";
 
 export const BASE_CAPACITY = 5;
 export const MAX_CAPACITY = 9;
@@ -18,7 +19,7 @@ export const MAX_HISTORY = 20;
 
 const BOARD_WIDTH = 960;
 const BOARD_HEIGHT = 1440;
-const ENGINE_VERSION = "cc1";
+const ENGINE_VERSION = "cc2";
 const ACTIVE_BASKETS = 3;
 
 type Random = () => number;
@@ -568,6 +569,107 @@ function overlaps(a: Placement, b: Placement): boolean {
 	return distance(a, b) < (a.size + b.size) * 0.42;
 }
 
+type Silhouette = {
+	rows: readonly number[];
+	x: number;
+	y: number;
+	size: number;
+	cos: number;
+	sin: number;
+	opaque: number;
+	points: Point[];
+};
+
+function silhouette(item: BoardItem, rows: readonly number[]): Silhouette {
+	const angle = (item.angle * Math.PI) / 180;
+	const cos = Math.cos(angle);
+	const sin = Math.sin(angle);
+	const points: Point[] = [];
+	for (let y = 0; y < 16; y++) {
+		for (let x = 0; x < 16; x++) {
+			if (!((rows[y] ?? 0) & (0x8000 >>> x))) continue;
+			const dx = ((x + 0.5) / 16 - 0.5) * item.size;
+			const dy = ((y + 0.5) / 16 - 0.5) * item.size;
+			points.push({
+				x: item.x + dx * cos - dy * sin,
+				y: item.y + dx * sin + dy * cos,
+			});
+		}
+	}
+	return {
+		rows,
+		x: item.x,
+		y: item.y,
+		size: item.size,
+		cos,
+		sin,
+		opaque: points.length,
+		points,
+	};
+}
+
+function opaqueAt(shape: Silhouette, point: Point): boolean {
+	const dx = point.x - shape.x;
+	const dy = point.y - shape.y;
+	const x = Math.floor(
+		((dx * shape.cos + dy * shape.sin) / shape.size + 0.5) * 16,
+	);
+	const y = Math.floor(
+		((-dx * shape.sin + dy * shape.cos) / shape.size + 0.5) * 16,
+	);
+	return (
+		x >= 0 &&
+		x < 16 &&
+		y >= 0 &&
+		y < 16 &&
+		Boolean((shape.rows[y] ?? 0) & (0x8000 >>> x))
+	);
+}
+
+/**
+ * Real alpha silhouettes, not the transparent square or a radius, determine
+ * blockers. Two directional samples mitigate grid aliasing; the intersection
+ * must cover a meaningful portion of the lower object's opaque footprint.
+ * We compute these only when generating a board, never in a gameplay frame.
+ */
+function silhouetteOverlap(lower: Silhouette, upper: Silhouette): boolean {
+	if (!lower.opaque || !upper.opaque) return false;
+	if (
+		distance(lower, upper) >=
+		spriteRadius(lower.size) + spriteRadius(upper.size)
+	)
+		return false;
+	const threshold = Math.max(3, Math.ceil(lower.opaque * 0.07));
+	let hits = 0;
+	for (const point of lower.points) {
+		if (opaqueAt(upper, point) && ++hits >= threshold) return true;
+	}
+	// Reverse sampling catches narrow and differently-sized silhouettes.
+	// Convert upper-grid cell coverage into lower-grid area.
+	const reverseThreshold = Math.max(
+		3,
+		Math.ceil(threshold * (lower.size / upper.size) ** 2),
+	);
+	hits = 0;
+	for (const point of upper.points) {
+		if (opaqueAt(lower, point) && ++hits >= reverseThreshold) return true;
+	}
+	return false;
+}
+
+/** Pure helper for focused geometry tests and tooling. */
+export function hasSilhouetteOverlap(
+	lower: BoardItem,
+	lowerRows: readonly number[],
+	upper: BoardItem,
+	upperRows: readonly number[],
+): boolean {
+	return silhouetteOverlap(
+		silhouette(lower, lowerRows),
+		silhouette(upper, upperRows),
+	);
+}
+
 function playBounds(theme: ThemeDefinition): PlayBounds {
 	const area = theme.playArea ?? DEFAULT_PLAY_AREA;
 	if (
@@ -721,8 +823,11 @@ function layOut(
 	parked: ReadonlySet<string>,
 	random: Random,
 	bounds: PlayBounds,
+	types: readonly ItemType[],
 ): void {
 	const byId = itemMap(level);
+	const typeMap = new Map(types.map((type) => [type.typeId, type]));
+	const silhouettes = new Map<string, Silhouette>();
 	const placed: BoardItem[] = [];
 	const mode = integer(random, 0, 3);
 	const total = level.items.length;
@@ -761,8 +866,17 @@ function layOut(
 		// Every blocker was placed earlier in the witness and is visually above
 		// the blocked item. Therefore removing the witness can never deadlock,
 		// even though many other orders may temporarily fill the tray.
+		const path = typeMap.get(item.typeId)?.variants[item.variant];
+		const rows = path ? SPRITE_MASKS[path] : undefined;
+		const shape = rows?.length === 16 ? silhouette(item, rows) : undefined;
+		if (shape) silhouettes.set(item.id, shape);
 		item.blockedBy = placed
-			.filter((blocker) => overlaps(item, blocker))
+			.filter((blocker) => {
+				const upper = silhouettes.get(blocker.id);
+				return shape && upper
+					? silhouetteOverlap(shape, upper)
+					: overlaps(item, blocker);
+			})
 			.map((blocker) => blocker.id);
 		placed.push(item);
 	}
@@ -799,6 +913,6 @@ export function generateLevel(
 	};
 	const { solution, parked } = planSolution(definition, solutionRandom);
 	definition.solution = solution;
-	layOut(definition, solution, parked, layoutRandom, playBounds(theme));
+	layOut(definition, solution, parked, layoutRandom, playBounds(theme), types);
 	return definition;
 }

@@ -12,6 +12,7 @@ import {
 	completionReward,
 	generateLevel,
 	HINT_COST,
+	hasSilhouetteOverlap,
 	hintItem,
 	initialState,
 	isExposed,
@@ -21,6 +22,9 @@ import {
 	tapItem,
 	undo,
 } from "../src/engine";
+
+import { SPRITE_MASKS } from "../src/sprite-masks";
+import { themes } from "../src/themes";
 
 function theme(id: string, count = 12): ThemeDefinition {
 	return {
@@ -98,6 +102,89 @@ function tap(level: LevelDefinition, state: GameState, id: string): GameState {
 	if (!result.accepted) throw new Error(`Tap ${id} rejected: ${result.reason}`);
 	return result.state;
 }
+
+describe("sprite silhouette blocking", () => {
+	test("separate narrow parallel sprites do not block one another; rotated intersecting sprites do", () => {
+		const stripe = Array.from({ length: 16 }, () => 0x0180);
+		const lower = {
+			...boardItem("lower", "pencil"),
+			x: 200,
+			y: 200,
+			size: 160,
+		};
+		const upper = {
+			...boardItem("upper", "pencil"),
+			x: 230,
+			y: 200,
+			size: 160,
+		};
+		expect(hasSilhouetteOverlap(lower, stripe, upper, stripe)).toBe(false);
+		expect(
+			hasSilhouetteOverlap(lower, stripe, { ...upper, angle: 90 }, stripe),
+		).toBe(true);
+		expect(
+			hasSilhouetteOverlap(lower, stripe, { ...upper, x: 500 }, stripe),
+		).toBe(false);
+		expect(
+			hasSilhouetteOverlap(lower, stripe, { ...upper, x: 200 }, stripe),
+		).toBe(true);
+	});
+	test("transparent holes are not treated as opaque", () => {
+		const center = Array.from({ length: 16 }, (_, i) =>
+			i >= 5 && i < 11 ? 0x07e0 : 0,
+		);
+		const frame = Array.from({ length: 16 }, (_, i) =>
+			i < 3 || i >= 13 ? 0xffff : 0xe007,
+		);
+		const both = { ...boardItem("lower", "ring"), x: 200, y: 200, size: 160 };
+		expect(hasSilhouetteOverlap(both, center, both, frame)).toBe(false);
+		expect(hasSilhouetteOverlap(both, center, both, center)).toBe(true);
+	});
+	test("all real art packs use silhouette blockers and retain their witness", () => {
+		let blocked = 0;
+		for (const theme of themes) {
+			for (const type of theme.items) {
+				for (const path of type.variants)
+					expect(SPRITE_MASKS[path]?.length).toBe(16);
+			}
+			const masksByType = new Map(
+				theme.items.map((type) => [
+					type.typeId,
+					type.variants.map((path) => SPRITE_MASKS[path]),
+				]),
+			);
+			for (const n of [1, 9, 55, 1000]) {
+				const level = generateLevel(theme, n);
+				const byId = new Map(level.items.map((item) => [item.id, item]));
+				for (const item of level.items) {
+					for (const id of item.blockedBy) {
+						const upper = byId.get(id);
+						const lowerMask = masksByType.get(item.typeId)?.[item.variant];
+						const upperMask =
+							upper && masksByType.get(upper.typeId)?.[upper.variant];
+						if (
+							!upper ||
+							!lowerMask ||
+							!upperMask ||
+							!hasSilhouetteOverlap(item, lowerMask, upper, upperMask)
+						)
+							throw new Error(`Non-silhouette blocker in ${level.seed}`);
+						blocked++;
+					}
+				}
+				let state = initialState(level, 0);
+				for (const id of level.solution) {
+					const result = tapItem(level, state, id);
+					if (!result.accepted || result.state.capacity !== BASE_CAPACITY)
+						throw new Error(`Witness failed in ${level.seed}`);
+					state = result.state;
+				}
+				expect(state.completed).toBe(true);
+			}
+		}
+		expect(blocked).toBeGreaterThan(0);
+	});
+});
 
 describe("engine interactions", () => {
 	test("covering object must go into holding; quota rotation auto-drains it", () => {

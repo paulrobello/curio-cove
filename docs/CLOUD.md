@@ -63,3 +63,13 @@ mock user IDs, storage failure, offline and tab ownership guards. They do not
 prove real Google OAuth, CORS/cookie behavior or production access rules; do
 the above deployed checks separately. No live credentials or production writes
 are required to run these tests.
+
+## Initial production configuration
+
+The dedicated game database was created with the shared game-save schema. Verified
+`ownerField: userId`, unique `by_user_game` index, verified-email access enabled,
+anonymous database access disabled, and the exact HTTPS site origin allowed.
+Existing origins and unrelated server configuration were preserved. Production
+public build variables are set, and the anonymous CORS preflight permits the game
+origin but not an unrelated origin. The actual Google account chooser and real
+two-account cross-device restore still require browser/account verification.
