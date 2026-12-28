@@ -98,10 +98,10 @@ if (args.includes("webkit")) {
 		);
 		await p.screenshot({ path: join(dest, "install-safari-guide.png") });
 		await p.locator("#done-panel").click();
-		await p.locator("#install-offer").waitFor({ state: "hidden" });
+		await p.locator("#offer-install").waitFor({ state: "hidden" });
 		await p.reload();
 		await p.locator("#room-name").waitFor();
-		assert(!(await p.locator("#install-offer").isVisible()));
+		assert(!(await p.locator("#offer-install").isVisible()));
 		await p.locator("#settings").click();
 		await p.locator("#settings-install").click();
 		await p
@@ -122,7 +122,7 @@ if (args.includes("webkit")) {
 		);
 		const q = await standalone.newPage();
 		await open(q);
-		assert(!(await q.locator("#install-offer").isVisible()));
+		assert(!(await q.locator("#offer-install").isVisible()));
 		await q.locator("#settings").click();
 		assert.equal(await q.locator("#settings-install").count(), 0);
 		await standalone.close();
@@ -178,14 +178,14 @@ if (args.includes("chromium")) {
 		assert.equal(await p.evaluate(() => (window as any).testPromptCalls), 0);
 		await p.locator("#offer-install").click();
 		assert.equal(await p.evaluate(() => (window as any).testPromptCalls), 1);
-		await p.locator("#install-offer").waitFor({ state: "hidden" });
+		await p.locator("#offer-install").waitFor({ state: "hidden" });
 		await p.locator("#settings").click();
 		await p.locator("#settings-install").waitFor();
 		await p.locator("#close").click();
 		await p.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
 		await p.reload();
 		await p.locator("#room-name").waitFor();
-		assert(!(await p.locator("#install-offer").isVisible()));
+		assert(!(await p.locator("#offer-install").isVisible()));
 		await p.locator("#settings").click();
 		assert.equal(await p.locator("#settings-install").count(), 0);
 		await ctx.close();

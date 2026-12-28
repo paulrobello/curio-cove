@@ -44,7 +44,7 @@ The first visit offers an optional home-screen installation. On browsers that su
 
 ## Saving progress
 
-Curio Cove saves the current room and exact puzzle state on the device. Cloud sync is optional and uses the shared [PAR Game Saves library](https://github.com/paulrobello/par-game-saves). A signed-in player can sync their own progress between supported devices; when two copies diverge, choose which one to keep. Cloud saves are private to the player's account.
+Curio Cove saves the current room and exact puzzle state on the device. The first visit offers optional Google sign-in when cloud saves are available. Players can dismiss the offer and sign in from Settings later. Cloud sync uses the shared [PAR Game Saves library](https://github.com/paulrobello/par-game-saves). A signed-in player can sync their own progress between supported devices; when two copies diverge, choose which one to keep. Cloud saves are private to the player's account.
 
 ## Development
 

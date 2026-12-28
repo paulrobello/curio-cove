@@ -1,6 +1,7 @@
 import "./style.css";
 import { hasPwaUpdate, applyPwaUpdate } from "./pwa.ts";
 import { createBrowserInstall, type InstallPlatform } from "./install";
+import { CloudInvite, CLOUD_INVITE_DISMISSED_KEY } from "./cloud-invite";
 import type {
 	Appearance,
 	BoardItem,
@@ -126,6 +127,18 @@ let backupChoice: {
 let cloud: ReturnType<typeof createCloud> = null,
 	noticeTimer = 0,
 	hintTimer = 0;
+const cloudInvite = new CloudInvite({
+	cloud: () => cloud,
+	storage: (() => {
+		try {
+			return window.localStorage;
+		} catch {
+			return null;
+		}
+	})(),
+	changed: () => renderInstallOffer(),
+	online: () => navigator.onLine,
+});
 let cloudSyncTimer = 0,
 	initialized = false,
 	writable = false;
@@ -208,6 +221,7 @@ function owns() {
 	}
 	if (initialized) {
 		renderHeader();
+		renderInstallOffer();
 		if (panel === "settings") renderPanel();
 	}
 }
@@ -232,6 +246,7 @@ function choiceKey() {
 }
 function cloudChanged() {
 	if (!initialized) return;
+	renderInstallOffer();
 	if (
 		(cloud?.status === "conflict" ||
 			(cloud?.status === "preview" && cloud?.other)) &&
@@ -244,7 +259,7 @@ function cloudChanged() {
 
 $("app").innerHTML =
 	`<main class="cabinet" aria-label="Curio Cove game"><header class="mast"><div class="wordmark">${emblem}<span>Curio <i>Cove</i></span></div><div class="header-tools"><div class="wallet" aria-label="Coin balance">${ico("coin")}<b id="coins"></b></div><button class="icon-button settings-btn" id="settings" aria-label="Open settings">${ico("menu")}</button></div></header>
-<aside id="install-offer" class="install-offer" aria-label="Install Curio Cove" hidden><img class="install-art" src="${asset("icons/icon-192.png")}" alt=""><div class="install-copy"><b>Take Curio Cove with you</b><small>Play from your home screen.</small></div><button id="offer-install" type="button" class="install-action">${ico("download")} Install</button><button id="offer-dismiss" type="button" class="install-dismiss" aria-label="Dismiss install offer">${ico("x")}</button></aside>
+<aside id="install-offer" class="install-offer" aria-label="Install Curio Cove" hidden><img class="install-art" src="${asset("icons/icon-192.png")}" alt=""><span class="cloud-invite-icon" hidden aria-hidden="true">${ico("cloud")}</span><div class="install-copy"><b>Take Curio Cove with you</b><small>Play from your home screen.</small></div><button id="offer-sign-in" type="button" class="install-action google-invite" aria-label="Sign in with Google for cloud saves" hidden><span class="google-g" aria-hidden="true"><svg viewBox="0 0 48 48" width="17" height="17"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.5 9.5 0 0 1-4.1 6.2v5.2h6.6c3.8-3.5 6.1-8.7 6.1-15.1z"/><path fill="#34A853" d="M24 44c5.4 0 9.9-1.8 13.5-4.4l-6.6-5.2c-1.8 1.2-4.1 1.9-6.9 1.9-5.2 0-9.6-3.5-11.2-8.2H6v5.4A20 20 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.8 28.1a11.8 11.8 0 0 1 0-8.2v-5.4H6a20 20 0 0 0 0 19l6.8-5.4z"/><path fill="#EA4335" d="M24 11.7c2.9 0 5.6 1 7.7 3l5.8-5.8A19.3 19.3 0 0 0 24 4 20 20 0 0 0 6 14.5l6.8 5.4c1.6-4.7 6-8.2 11.2-8.2z"/></svg></span> Sign in</button><button id="offer-install" type="button" class="install-action">${ico("download")} Install</button><button id="offer-dismiss" type="button" class="install-dismiss" aria-label="Dismiss install offer">${ico("x")}</button></aside>
 <div class="play-layout"><aside class="supply"><div class="room-heading"><div><div class="room-no"><span class="room-line"></span><span id="room-no"></span></div><h1 id="room-name"></h1></div><div class="progress-count" aria-label="Items sorted"><b id="sorted"></b><small> sorted</small></div></div><div class="progress-track" id="progress" role="progressbar" aria-label="Room progress"><i></i></div>
 <section class="orders" aria-label="Active baskets"><div class="section-label"><span>${ico("basket")} Baskets</span><small>Find these items</small></div><div id="baskets" class="baskets"></div></section><div class="desk-note"><span>${ico("hand")}</span><div><b>Pick up and sort</b><p>Tap an uncovered item. Matches go to a basket; extras wait in your tray. Drag to explore the room.</p></div></div></aside>
 <div class="workbench"><section class="stage" id="stage" aria-label="Illustrated search area"><div id="viewport" tabindex="0" role="group" aria-label="Search the room. Drag to explore, pinch to zoom. Use arrow keys to pan."><div id="world"><div id="pieces"></div></div></div><span id="notice" role="status" aria-live="polite" hidden></span><div id="win" hidden></div><span id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></span></section><div class="scene-controls" role="group" aria-label="Room navigation"><span id="pan-cue" class="pan-cue" aria-hidden="true">${ico("hand")} Drag to explore</span><div class="zoom-bar"><button id="out" title="Zoom out" aria-label="Zoom out">${ico("minus")}</button><button id="fit" title="Reset zoom and center" aria-label="Reset view">${ico("fit")}</button><button id="in" title="Zoom in" aria-label="Zoom in">${ico("plus")}</button></div></div>
@@ -879,17 +894,46 @@ const installGuidance: Record<
 	},
 };
 function renderInstallOffer() {
-	const offer = $("install-offer");
-	offer.hidden = !install.showOffer;
-	const installButton = $<HTMLButtonElement>("offer-install");
+	const offer = $("install-offer"),
+		showCloud = cloudInvite.showOffer,
+		showInstall = install.showOffer;
+	offer.hidden = !showCloud && !showInstall;
+	offer.dataset.cloud = String(showCloud);
+	offer.dataset.dual = String(showInstall && showCloud);
+	offer.setAttribute(
+		"aria-label",
+		showCloud && showInstall
+			? "Optional cloud saves and app installation"
+			: showCloud
+				? "Optional Google cloud saves"
+				: "Install Curio Cove",
+	);
+	offer.querySelector<HTMLElement>(".install-art")!.hidden = showCloud;
+	offer.querySelector<HTMLElement>(".cloud-invite-icon")!.hidden = !showCloud;
+	const cloudButton = $<HTMLButtonElement>("offer-sign-in"),
+		installButton = $<HTMLButtonElement>("offer-install");
+	cloudButton.hidden = !showCloud;
+	installButton.hidden = !showInstall;
 	installButton.disabled = install.busy;
-	if (!offer.hidden)
-		offer.querySelector("small")!.textContent =
-			install.platform === "mac"
-				? "Play from your Dock."
-				: install.platform === "desktop"
-					? "Launch directly from your apps."
-					: "Play right from your home screen.";
+	cloudButton.disabled = Boolean(cloud?.pending);
+	offer.querySelector("b")!.textContent = showCloud
+		? "Google cloud saves"
+		: "Take Curio Cove with you";
+	offer.querySelector("small")!.textContent = showCloud
+		? "Optional · play on any device."
+		: install.platform === "mac"
+			? "Play from your Dock."
+			: install.platform === "desktop"
+				? "Launch directly from your apps."
+				: "Play right from your home screen.";
+	$("offer-dismiss").setAttribute(
+		"aria-label",
+		showCloud && showInstall
+			? "Dismiss first-play suggestions"
+			: showCloud
+				? "Dismiss cloud save invitation"
+				: "Dismiss install offer",
+	);
 }
 async function requestInstall() {
 	const beganInSettings = panel === "settings";
@@ -900,9 +944,20 @@ async function requestInstall() {
 	} else if (result === "accepted" && panel === "settings") closePanel();
 }
 $("offer-dismiss").onclick = () => {
-	install.dismiss();
+	if (cloudInvite.showOffer) cloudInvite.dismiss();
+	if (install.showOffer) install.dismiss();
 	$("settings").focus({ preventScroll: true });
 };
+$("offer-sign-in").onclick = () => cloudCall(() => cloudInvite.signIn());
+window.addEventListener("online", renderInstallOffer);
+window.addEventListener("offline", renderInstallOffer);
+window.addEventListener("storage", (e) => {
+	if (e.key === CLOUD_INVITE_DISMISSED_KEY) {
+		cloudInvite.reload();
+		renderInstallOffer();
+	}
+});
+
 $("offer-install").onclick = () => void requestInstall();
 window.addEventListener("curio-install-changed", () => {
 	renderInstallOffer();
@@ -1032,7 +1087,7 @@ function renderPanel() {
 	const status = cloud?.status || "guest",
 		user = cloud?.accountEmail,
 		local = localSaveStatus();
-	body.innerHTML = `<section class="setting-section"><h3>Appearance</h3><div class="segments" role="group" aria-label="Appearance">${(["auto", "light", "dark"] as Appearance[]).map((x) => `<button data-look="${x}" aria-pressed="${prefs.appearance === x}">${x === "auto" ? "System" : x === "light" ? "Light" : "Dark"}</button>`).join("")}</div></section><section class="setting-section"><h3>Sound</h3>${(["musicVolume", "sfxVolume"] as const).map((k, i) => `<label class="slider-row" for="${k}"><span>${i ? "Sound effects" : "Music"}</span><input id="${k}" type="range" min="0" max="100" value="${Math.round(prefs[k] * 100)}"><output id="${k}-v">${Math.round(prefs[k] * 100)}%</output></label>`).join("")}</section><section class="setting-section"><h3>${ico("cloud")} Saved game</h3><p>${user ? esc(user) + "<br>" : ""}${local === "unavailable" ? "Storage unavailable: progress lasts only in this session. " : local === "invalid" ? "Your previous save couldn’t be read. " : local === "readonly" ? "Read-only: another tab is open. " : ""}${esc(cloudWords[status] || status)}${!cloud ? " Cloud sync isn’t connected in this build." : ""}</p><div class="settings-actions">${cloud ? (cloud.connected && status !== "expired" && status !== "denied" ? `<button id="preview-cloud">Compare saves</button><button id="sync-cloud">Sync now</button><button id="sign-out">Sign out</button>` : '<button id="sign-in">Sign in with Google</button>') : ""}</div></section><div class="settings-actions"><button id="help-settings">How to play</button><button id="restart" ${state.completed ? "disabled" : ""}>${ico("restart")} Restart room</button></div>`;
+	body.innerHTML = `<section class="setting-section"><h3>Appearance</h3><div class="segments" role="group" aria-label="Appearance">${(["auto", "light", "dark"] as Appearance[]).map((x) => `<button data-look="${x}" aria-pressed="${prefs.appearance === x}">${x === "auto" ? "System" : x === "light" ? "Light" : "Dark"}</button>`).join("")}</div></section><section class="setting-section"><h3>Sound</h3>${(["musicVolume", "sfxVolume"] as const).map((k, i) => `<label class="slider-row" for="${k}"><span>${i ? "Sound effects" : "Music"}</span><input id="${k}" type="range" min="0" max="100" value="${Math.round(prefs[k] * 100)}"><output id="${k}-v">${Math.round(prefs[k] * 100)}%</output></label>`).join("")}</section><section class="setting-section"><h3>${ico("cloud")} Saved game</h3><p>${user ? esc(user) + "<br>" : ""}${local === "unavailable" ? "Storage unavailable: progress lasts only in this session. " : local === "invalid" ? "Your previous save couldn’t be read. " : local === "readonly" ? "Read-only: another tab is open. " : ""}${esc(cloudWords[status] || status)}${!cloud ? " Cloud sync isn’t connected in this build." : cloud.connected ? "" : " Sign in with Google to save across devices, or keep playing as a guest."}</p><div class="settings-actions">${cloud ? (cloud.connected && status !== "expired" && status !== "denied" ? `<button id="preview-cloud">Compare saves</button><button id="sync-cloud">Sync now</button><button id="sign-out">Sign out</button>` : '<button id="sign-in">Sign in with Google</button>') : ""}</div></section><div class="settings-actions"><button id="help-settings">How to play</button><button id="restart" ${state.completed ? "disabled" : ""}>${ico("restart")} Restart room</button></div>`;
 	body.querySelectorAll<HTMLButtonElement>("[data-look]").forEach(
 		(b) =>
 			(b.onclick = () => {
@@ -1134,3 +1189,5 @@ cloud = unavailablePack
 			changed: cloudChanged,
 			validate: compatible,
 		});
+
+renderInstallOffer();

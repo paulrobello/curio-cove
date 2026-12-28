@@ -1529,3 +1529,57 @@ dialog::backdrop {
 		display: none;
 	}
 }
+
+/* One first-play card for both optional invitations. The sign-in action is
+   expressed in plain language; installation remains independently available. */
+.cloud-invite-icon {
+	flex: none;
+	width: 35px;
+	height: 35px;
+	border-radius: 9px;
+	display: grid;
+	place-items: center;
+	background: var(--wash);
+	color: var(--ac);
+	border: 1px solid var(--line);
+}
+.cloud-invite-icon .ico {
+	width: 22px;
+	height: 22px;
+}
+.google-invite {
+	color: var(--ink);
+	background: var(--paper2);
+	border-color: var(--line);
+}
+.google-g {
+	display: inline-grid;
+	place-items: center;
+	flex: none;
+}
+.install-offer[data-dual="true"] {
+	gap: 6px;
+}
+.install-offer[data-dual="true"] .cloud-invite-icon {
+	display: none;
+}
+.install-offer[data-dual="true"] .install-action {
+	padding-inline: 8px;
+}
+.install-offer[data-dual="true"] .install-copy {
+	line-height: 1.12;
+}
+@media (max-width: 360px) {
+	.install-offer[data-dual="true"] .install-action {
+		padding-inline: 6px;
+		gap: 3px;
+	}
+	.install-offer[data-dual="true"] .install-copy small {
+		font-size: 9px;
+	}
+}
+@media (min-width: 760px) and (max-height: 600px) {
+	.install-offer[data-dual="true"] {
+		max-width: 395px;
+	}
+}
