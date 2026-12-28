@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.6.0] - 2026-12-27
+- Fully illustrated room environments with natural collectible placement on furniture, shelves, counters and floors. New scenes preserve their original perspective and use measured playable areas.
+- Existing saved rooms retain their original background, item layout and progress.
+- More challenging opening rooms and an explicitly confirmed New Game action that resets progress while preserving preferences.
+
 ## [0.5.0] - 2026-12-27
 - Give newly generated rooms a layered 2.5D illustrated look with raised surfaces and intentionally stacked piles. Existing saved rooms remain unchanged.
 - Preserve no-boost solutions, transparent-sprite hit testing, and two-axis camera controls.

@@ -5,8 +5,17 @@ import {
 	type Transport,
 } from "@paulrobello/game-saves";
 import { createCloudController } from "../src/cloud";
-import { createLocalStore } from "../src/local-save";
-import { fixture, memoryStorage, withSurfaces } from "./cloud-save.test";
+import {
+	createLocalStore,
+	RESET_PENDING_KEY,
+	RESET_RECOVERY_KEY,
+} from "../src/local-save";
+import {
+	fixture,
+	memoryStorage,
+	withScene,
+	withSurfaces,
+} from "./cloud-save.test";
 
 function server() {
 	const rows = new Map<string, Snapshot>();
@@ -42,15 +51,26 @@ function server() {
 		},
 	};
 }
-function device(remote: ReturnType<typeof server>, n = 1, decorated = false) {
-	const storage = memoryStorage();
-	let online = true,
+function device(
+	remote: ReturnType<typeof server>,
+	n = 1,
+	decorated: boolean | "scene" = false,
+	priorStorage?: ReturnType<typeof memoryStorage>,
+) {
+	const storage = priorStorage ?? memoryStorage();
+	let online = !priorStorage,
 		writable = true,
 		user = "alice",
 		authCalls = 0;
-	let save = decorated ? withSurfaces(fixture(n)) : fixture(n);
+	let save =
+		decorated === "scene"
+			? withScene(fixture(n))
+			: decorated
+				? withSurfaces(fixture(n))
+				: fixture(n);
 	const local = createLocalStore(storage, () => writable);
-	local.save(save);
+	if (priorStorage) save = local.load() ?? save;
+	else local.save(save);
 	const cloud = createCloudController(
 		{
 			local: () => save,
@@ -84,6 +104,7 @@ function device(remote: ReturnType<typeof server>, n = 1, decorated = false) {
 			persist: local.save,
 			read: local.load,
 			replace: local.replace,
+			reset: local.reset,
 			hold: () => () => {},
 			visible: () => true,
 			online: () => online,
@@ -101,6 +122,12 @@ function device(remote: ReturnType<typeof server>, n = 1, decorated = false) {
 		edit(n: number) {
 			save = fixture(n);
 			local.save(save);
+		},
+		reset(n = 1, coins = 100) {
+			const next = fixture(n, coins);
+			if (!cloud.resetLocal(next)) return false;
+			save = next;
+			return true;
 		},
 		switchUser(v: string) {
 			user = v;
@@ -233,5 +260,113 @@ test("cloud preserves optional decorative surfaces and restores legacy saves", a
 	expect(a.save).toEqual(b.save);
 	expect(Object.hasOwn(a.save.level, "surfaces")).toBe(false);
 	a.cloud.dispose();
+	b.cloud.dispose();
+});
+
+test("cloud transfers illustrated scene identity exactly and rejects unsafe scene payload", async () => {
+	const remote = server(),
+		a = device(remote, 6, "scene"),
+		b = device(remote, 2, true);
+	await a.cloud.signIn();
+	await a.cloud.resolve("local");
+	await b.cloud.signIn();
+	await b.cloud.resolve("cloud");
+	expect(b.save).toEqual(a.save);
+	const row = remote.rows.get("alice");
+	if (!row) throw new Error("Missing mock cloud row");
+	const payload = JSON.parse(row.payload);
+	payload.value.level.sceneId = "../unsafe";
+	remote.rows.set("alice", {
+		...row,
+		revision: row.revision + 1,
+		payload: JSON.stringify(payload),
+	});
+	await b.cloud.preview();
+	expect(b.cloud.status).toBe("invalid");
+	expect(b.save).toEqual(a.save);
+	a.cloud.dispose();
+	b.cloud.dispose();
+});
+
+test("confirmed linked reset retains cloud history, previous local recovery and account", async () => {
+	const remote = server(),
+		d = device(remote, 12);
+	await d.cloud.signIn();
+	await d.cloud.resolve("local");
+	const prior = structuredClone(d.save);
+	expect(d.reset(1, 30)).toBe(true);
+	expect(d.storage.getItem(RESET_PENDING_KEY)).toBe("1");
+	await d.cloud.sync(true);
+	expect(d.cloud.status).toBe("ready");
+	expect(d.cloud.connected).toBe(true);
+	expect(d.cloud.history[0]?.value).toEqual(prior);
+	expect(JSON.parse(d.storage.getItem(RESET_RECOVERY_KEY) ?? "null")).toEqual(
+		prior,
+	);
+	expect(d.storage.getItem(RESET_PENDING_KEY)).toBeNull();
+	const row = remote.rows.get("alice");
+	expect(JSON.parse(row?.payload ?? "null").value).toEqual(d.save);
+	d.cloud.dispose();
+});
+test("offline reset matching linked baseline cannot silently restore newer cloud progress", async () => {
+	const remote = server(),
+		a = device(remote),
+		b = device(remote);
+	await a.cloud.signIn();
+	await a.cloud.resolve("local");
+	await b.cloud.signIn();
+	a.online(false);
+	a.edit(12);
+	b.edit(5);
+	await b.cloud.sync();
+	expect(a.reset()).toBe(true);
+	await a.cloud.sync(true);
+	expect(a.storage.getItem(RESET_PENDING_KEY)).toBe("1");
+	a.online(true);
+	await a.cloud.sync();
+	expect(a.cloud.status).toBe("conflict");
+	expect(a.save.levelNumber).toBe(1);
+	expect(a.cloud.other?.levelNumber).toBe(5);
+	expect(remote.writes).toBe(2);
+	await a.cloud.resolve("local");
+	expect(a.cloud.status).toBe("ready");
+	expect(a.cloud.history[0]?.value.levelNumber).toBe(5);
+	expect(a.storage.getItem(RESET_PENDING_KEY)).toBeNull();
+	expect(
+		JSON.parse(a.storage.getItem(RESET_RECOVERY_KEY) ?? "null").levelNumber,
+	).toBe(12);
+	a.cloud.dispose();
+	b.cloud.dispose();
+});
+
+test("pending reset survives controller reload and reauthentication; explicit cloud restore keeps old local backup", async () => {
+	const remote = server(),
+		a = device(remote),
+		b = device(remote);
+	await a.cloud.signIn();
+	await a.cloud.resolve("local");
+	await b.cloud.signIn();
+	a.online(false);
+	a.edit(11);
+	b.edit(7);
+	await b.cloud.sync();
+	expect(a.reset()).toBe(true);
+	const storage = a.storage;
+	a.cloud.dispose();
+	const reopened = device(remote, 1, false, storage);
+	expect(reopened.save.levelNumber).toBe(1);
+	expect(storage.getItem(RESET_PENDING_KEY)).toBe("1");
+	reopened.online(true);
+	await reopened.cloud.signIn();
+	expect(reopened.cloud.status).toBe("conflict");
+	expect(reopened.save.levelNumber).toBe(1);
+	expect(reopened.cloud.other?.levelNumber).toBe(7);
+	await reopened.cloud.resolve("cloud");
+	expect(reopened.save.levelNumber).toBe(7);
+	expect(storage.getItem(RESET_PENDING_KEY)).toBeNull();
+	expect(
+		JSON.parse(storage.getItem(RESET_RECOVERY_KEY) ?? "null").levelNumber,
+	).toBe(11);
+	reopened.cloud.dispose();
 	b.cloud.dispose();
 });

@@ -20,7 +20,7 @@ assert(
 );
 const dest = process.env.CURIO_SCREENSHOTS || "/tmp/curio-ui-screenshots";
 await mkdir(dest, { recursive: true });
-const room = generateLevel(themes[1], 2);
+const room = generateLevel(themes[1], 2, []);
 assert(room.width > 960, "Expected a wide room in level 2");
 const save = {
 	version: 1,

@@ -9,6 +9,8 @@ import type {
 
 export const SAVE_KEY = "curio-cove.save.v1";
 export const RECOVERY_KEY = `${SAVE_KEY}.recovery`;
+export const RESET_RECOVERY_KEY = `${SAVE_KEY}.before-reset`;
+export const RESET_PENDING_KEY = `${SAVE_KEY}.reset-pending`;
 // The shared transport stores this save plus up to three previous copies in a
 // 512 KiB envelope. Leave headroom for envelope/copy timestamps and encoding.
 export const MAX_SAVE_BYTES = 120 * 1024;
@@ -157,6 +159,10 @@ export function isLevelDefinition(value: unknown): value is LevelDefinition {
 		"solution",
 	];
 	if (Object.hasOwn(value, "surfaces")) fields.push("surfaces");
+	if (Object.hasOwn(value, "sceneId")) {
+		if (Object.hasOwn(value, "surfaces")) return false;
+		fields.push("sceneId");
+	}
 	if (
 		!exact(value, fields) ||
 		typeof value.seed !== "string" ||
@@ -174,6 +180,14 @@ export function isLevelDefinition(value: unknown): value is LevelDefinition {
 		value.quotas.length < 1 ||
 		value.quotas.length > MAX_ITEMS ||
 		!ids(value.solution, MAX_ITEMS)
+	)
+		return false;
+	// Scene IDs name a registered illustrated background, not a file path or URL.
+	// Keeping the field optional preserves old v1 save files and legacy assets.
+	if (
+		Object.hasOwn(value, "sceneId") &&
+		(typeof value.sceneId !== "string" ||
+			!/^[A-Za-z0-9_-]{1,128}$/.test(value.sceneId))
 	)
 		return false;
 	const width = value.width,
@@ -438,7 +452,53 @@ export function createLocalStore(
 			return false;
 		}
 	}
-	return { load, save, replace, status };
+	// A confirmed reset is more destructive than ordinary progress. Retain its
+	// own recovery copy (not overwritten by a later cloud restore) and set
+	// a durable cloud intent marker BEFORE changing the active save.
+	function reset(value: SaveData): boolean {
+		if (!storage || failure || !writable() || !isSaveData(value)) return false;
+		let oldRecovery: string | null = null;
+		let oldPending: string | null = null;
+		let recoveryWritten = false;
+		let pendingWritten = false;
+		try {
+			const prior = storage.getItem(SAVE_KEY);
+			if (prior === null) return false;
+			const parsed: unknown = JSON.parse(prior);
+			if (!isSaveData(parsed)) return false;
+			memory = structuredClone(parsed);
+			const next = JSON.stringify(value);
+			const nextMemory = structuredClone(value);
+			oldRecovery = storage.getItem(RESET_RECOVERY_KEY);
+			oldPending = storage.getItem(RESET_PENDING_KEY);
+			storage.setItem(RESET_RECOVERY_KEY, prior);
+			recoveryWritten = true;
+			storage.setItem(RESET_PENDING_KEY, "1");
+			pendingWritten = true;
+			storage.setItem(SAVE_KEY, next);
+			memory = nextMemory;
+			return true;
+		} catch {
+			// If committing the active save failed, restore prior backup slots
+			// when possible. Even if rollback storage is unavailable, the
+			// active save was never removed or replaced.
+			try {
+				if (recoveryWritten) {
+					if (oldRecovery === null) storage.removeItem(RESET_RECOVERY_KEY);
+					else storage.setItem(RESET_RECOVERY_KEY, oldRecovery);
+				}
+				if (pendingWritten) {
+					if (oldPending === null) storage.removeItem(RESET_PENDING_KEY);
+					else storage.setItem(RESET_PENDING_KEY, oldPending);
+				}
+			} catch {
+				/* Do not replace the active copy on recovery failure. */
+			}
+			mark("unavailable");
+			return false;
+		}
+	}
+	return { load, save, replace, reset, status };
 }
 
 let localStore: ReturnType<typeof createLocalStore> | undefined;
@@ -483,6 +543,9 @@ export function reloadLocal(): SaveData | null {
 }
 export function saveProgress(data: SaveData): boolean {
 	return store().save(data);
+}
+export function resetLocalWithRecovery(data: SaveData): boolean {
+	return store().reset(data);
 }
 export function replaceLocalFromCloud(data: SaveData): boolean {
 	return store().replace(data);

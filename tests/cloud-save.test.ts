@@ -13,6 +13,8 @@ import {
 	isSaveData,
 	MAX_SAVE_BYTES,
 	RECOVERY_KEY,
+	RESET_PENDING_KEY,
+	RESET_RECOVERY_KEY,
 	SAVE_KEY,
 } from "../src/local-save";
 
@@ -164,6 +166,7 @@ describe("bounded exact local save", () => {
 });
 
 export function withSurfaces(save = fixture()): SaveData {
+	delete (save.level as unknown as Record<string, unknown>).sceneId;
 	Object.assign(save.level, {
 		surfaces: [
 			{
@@ -193,6 +196,7 @@ export function withSurfaces(save = fixture()): SaveData {
 test("legacy missing surfaces and richer room metadata preserve exact mid-board save", () => {
 	const legacy = fixture(3);
 	delete (legacy.level as unknown as Record<string, unknown>).surfaces;
+	delete (legacy.level as unknown as Record<string, unknown>).sceneId;
 	expect(isSaveData(legacy)).toBe(true);
 	const decorated = withSurfaces(fixture(3));
 	const first = decorated.level.solution[0];
@@ -269,4 +273,108 @@ test("reject malformed or unsafe surface metadata while permitting unchanged old
 		Object.assign(bad.level, { surfaces });
 		expect(isSaveData(bad)).toBe(false);
 	}
+});
+
+export function withScene(save = fixture()): SaveData {
+	delete (save.level as unknown as Record<string, unknown>).surfaces;
+	Object.assign(save.level, { sceneId: "classroom-v1" });
+	return save;
+}
+test("local new scene identity survives midboard restore, undo and legacy recovery", () => {
+	const legacy = fixture(7);
+	delete (legacy.level as unknown as Record<string, unknown>).surfaces;
+	delete (legacy.level as unknown as Record<string, unknown>).sceneId;
+	const cc4 = withSurfaces(fixture(7));
+	const cc5 = withScene(fixture(8));
+	const first = cc5.level.solution[0];
+	if (!first) throw new Error("Missing solved item");
+	cc5.state = tapItem(cc5.level, cc5.state, first).state;
+	cc5.coins = cc5.state.coins;
+	for (const save of [legacy, cc4, cc5]) expect(isSaveData(save)).toBe(true);
+	const storage = memoryStorage();
+	const local = createLocalStore(storage, () => true);
+	expect(local.save(legacy)).toBe(true);
+	expect(local.replace(cc4)).toBe(true);
+	expect(local.load()).toEqual(cc4);
+	expect(local.replace(cc5)).toBe(true);
+	expect(local.load()).toEqual(cc5);
+	expect(JSON.parse(storage.getItem(RECOVERY_KEY) ?? "null")).toEqual(cc4);
+});
+test("scene ID accepts safe registered identifiers, never paths or URLs", () => {
+	expect(isSaveData(withScene())).toBe(true);
+	const mixed = withSurfaces();
+	Object.assign(mixed.level, { sceneId: "classroom-v1" });
+	expect(isSaveData(mixed)).toBe(false);
+	for (const sceneId of [
+		null,
+		undefined,
+		"",
+		12,
+		{},
+		[],
+		"https://bad.test/foo",
+		"../foo",
+		"a/b",
+		"file:foo",
+		"data:text/plain",
+		"a.b",
+		"<script>",
+		"a b",
+		"a%2f",
+		"back\\slash",
+		"x".repeat(129),
+	]) {
+		const malformed = withScene();
+		Object.assign(malformed.level, { sceneId });
+		expect(isSaveData(malformed)).toBe(false);
+	}
+});
+
+test("confirmed local reset preserves old room independently of cloud recovery and writes pending intent", () => {
+	const storage = memoryStorage();
+	let writable = true;
+	const local = createLocalStore(storage, () => writable);
+	const prior = fixture(15, 400);
+	const fresh = fixture(1, 30);
+	fresh.preferences = { ...prior.preferences };
+	expect(local.save(prior)).toBe(true);
+	expect(local.reset(fresh)).toBe(true);
+	expect(local.load()).toEqual(fresh);
+	expect(JSON.parse(storage.getItem(RESET_RECOVERY_KEY) ?? "null")).toEqual(
+		prior,
+	);
+	expect(storage.getItem(RESET_PENDING_KEY)).toBe("1");
+	expect(local.replace(fixture(6))).toBe(true);
+	expect(JSON.parse(storage.getItem(RESET_RECOVERY_KEY) ?? "null")).toEqual(
+		prior,
+	);
+	writable = false;
+	expect(local.reset(fresh)).toBe(false);
+	expect(local.load()).toEqual(fixture(6));
+});
+test("failed reset keeps old active save and earlier reset recovery", () => {
+	const storage = memoryStorage();
+	const earlier = fixture(3);
+	const current = fixture(8);
+	const baseSet = storage.setItem;
+	let failActive = false;
+	const controlled = {
+		...storage,
+		setItem(key: string, value: string) {
+			if (failActive && key === SAVE_KEY) throw new Error("storage full");
+			baseSet(key, value);
+		},
+	};
+	const local = createLocalStore(controlled, () => true);
+	expect(local.save(earlier)).toBe(true);
+	expect(local.reset(current)).toBe(true);
+	storage.removeItem(RESET_PENDING_KEY);
+	failActive = true;
+	expect(local.reset(fixture(1, 30))).toBe(false);
+	expect(local.load()).toEqual(current);
+	expect(JSON.parse(storage.getItem(SAVE_KEY) ?? "null")).toEqual(current);
+	expect(JSON.parse(storage.getItem(RESET_RECOVERY_KEY) ?? "null")).toEqual(
+		earlier,
+	);
+	expect(storage.getItem(RESET_PENDING_KEY)).toBeNull();
 });

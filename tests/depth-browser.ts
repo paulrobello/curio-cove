@@ -66,7 +66,7 @@ for (const name of process.env.CURIO_BROWSERS?.split(",") || [
 	});
 	try {
 		for (let n = 1; n <= 2; n++) {
-			const level = generateLevel(themes[n - 1], n);
+			const level = generateLevel(themes[n - 1], n, []);
 			assert(
 				level.surfaces?.length,
 				"Fresh level should contain pile geometry",

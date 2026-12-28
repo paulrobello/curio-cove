@@ -8,6 +8,17 @@ export interface ThemeDefinition {
   playArea?: { x: number; y: number; width: number; height: number };
   items: ItemType[];
 }
+/** Immutable illustration registry. Zones use normalized top-left coordinates. */
+export interface SceneZone {
+  id: string; x: number; y: number; width: number; height: number;
+  kind: "floor" | "desk" | "shelf" | "counter";
+  // Shallow tabletop: anchor the rotated opaque bottom edge on this top.
+  contact?: true;
+}
+export interface SceneDefinition {
+  id: string; themeId: string; path: string; width: number; height: number;
+  zones: SceneZone[];
+}
 export interface BoardItem {
   id: string; typeId: string; variant: number;
   x: number; y: number; size: number; angle: number; layer: number;
@@ -25,6 +36,7 @@ export interface LevelDefinition {
   seed: string; themeId: string; number: number; width: number; height: number;
   items: BoardItem[]; quotas: Quota[]; solution: string[];
   surfaces?: PileSurface[];
+  sceneId?: string;
 }
 export interface Snapshot {
   remaining: string[]; held: string[]; active: ActiveQuota[]; nextQuota: number;

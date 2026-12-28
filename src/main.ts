@@ -12,6 +12,7 @@ import type {
 } from "./contracts";
 import {
 	generateLevel,
+	itemTouchesZone,
 	initialState,
 	tapItem,
 	isExposed,
@@ -24,9 +25,13 @@ import {
 	MAX_CAPACITY,
 } from "./engine";
 import { themes } from "./themes";
+import { sceneById } from "./scenes";
+import { SPRITE_MASKS } from "./sprite-masks";
 import {
 	loadSave,
 	saveProgress,
+	resetLocalWithRecovery,
+	localIsDurable,
 	canWriteLocal,
 	startSaveSession,
 	localSaveStatus,
@@ -84,6 +89,7 @@ const asset = (s: string) =>
 		document.baseURI,
 	).href;
 
+const STARTER_COINS = 30;
 const basePrefs: Preferences = {
 	appearance: "auto",
 	musicVolume: 0.32,
@@ -92,6 +98,23 @@ const basePrefs: Preferences = {
 function compatible(s: SaveData) {
 	const t = themes.find((t) => t.id === s.themeId);
 	if (!t) return false;
+	// A scene-based save must use the exact registered painted room and its
+	// matching aspect. An unavailable/unknown scene is never replaced silently
+	// with a tabletop; the existing recovery behavior protects that save.
+	if (s.level.sceneId) {
+		const registered = sceneById(s.level.sceneId);
+		if (
+			!registered ||
+			registered.themeId !== s.themeId ||
+			Math.abs(
+				s.level.width /
+					s.level.height /
+					(registered.width / registered.height) -
+					1,
+			) > 0.005
+		)
+			return false;
+	}
 	const byType = new Map(t.items.map((k) => [k.typeId, k]));
 	return (
 		s.level.items.every((it) => {
@@ -107,18 +130,20 @@ let prefs = { ...(saved?.preferences || basePrefs) },
 	number = saved?.levelNumber || 1;
 let theme = themes.find((t) => t.id === saved?.themeId) || themes[0];
 let level = saved?.level || generateLevel(theme, number),
-	state = saved?.state || initialState(level, 30);
+	state = saved?.state || initialState(level, STARTER_COINS);
 let itemMap = new Map(level.items.map((i) => [i.id, i])),
 	cats = new Map(theme.items.map((i) => [i.typeId, i]));
 let panel:
 	| "settings"
 	| "restart"
+	| "new-game"
 	| "space"
 	| "help"
 	| "install"
 	| "backup"
 	| "conflict"
 	| null = null;
+let resetSnapshot: string | null = null;
 let backupChoice: {
 	time: number;
 	index: number;
@@ -227,7 +252,7 @@ function owns() {
 	if (initialized) {
 		renderHeader();
 		renderInstallOffer();
-		if (panel === "settings") renderPanel();
+		if (panel === "settings" || panel === "new-game") renderPanel();
 	}
 }
 function applySave(s: SaveData) {
@@ -386,12 +411,32 @@ function spriteUnderPointer(clientX: number, clientY: number) {
 	}
 	return nearest;
 }
+function activeRoomScene() {
+	return level.sceneId ? sceneById(level.sceneId) : undefined;
+}
+function itemSceneZone(it: BoardItem) {
+	const scene = activeRoomScene();
+	if (!scene) return undefined;
+	const source = cats.get(it.typeId)?.variants[it.variant];
+	const rows = source ? SPRITE_MASKS[source] : undefined;
+	return scene.zones
+		.filter((z) => itemTouchesZone(level, it, z, rows))
+		.sort(
+			(a, b) =>
+				a.width * a.height - b.width * b.height || a.id.localeCompare(b.id),
+		)[0];
+}
 function makeTile(it: BoardItem) {
 	const b = document.createElement("button");
 	b.className = "piece";
 	b.dataset.item = it.id;
 	b.dataset.type = it.typeId;
 	b.dataset.piled = String(it.blockedBy.length > 0);
+	const zone = itemSceneZone(it);
+	if (zone) {
+		b.dataset.zone = zone.id;
+		b.dataset.zoneKind = zone.kind;
+	}
 	b.style.left = it.x + "px";
 	b.style.top = it.y + "px";
 	b.style.setProperty("--size", String(it.size) + "px");
@@ -1056,9 +1101,17 @@ function resetBoard() {
 		"expanded-board",
 		level.width !== 960 || level.height !== 1440,
 	);
-	$("world").style.backgroundImage = `url("${asset(theme.background)}")`;
-	$("world").style.backgroundColor = theme.palette.scene;
-	renderSurfaces();
+	const scene = activeRoomScene(),
+		worldEl = $("world");
+	worldEl.classList.toggle("room-scene", Boolean(scene));
+	if (scene) worldEl.dataset.sceneId = scene.id;
+	else delete worldEl.dataset.sceneId;
+	worldEl.style.backgroundImage = `url("${asset(scene?.path || theme.background)}")`;
+	worldEl.style.backgroundColor = theme.palette.scene;
+	// The authored room already contains its walls, flooring and furniture:
+	// old decorative platform geometry belongs only to old saved boards.
+	if (scene) $("surfaces").replaceChildren();
+	else renderSurfaces();
 	cameraMode = "default";
 	zoom = 0;
 	updateViewport(true);
@@ -1215,9 +1268,10 @@ function updateViewport(reset = false) {
 	scale = fitScale * zoom;
 	if (reset || fresh || cameraMode === "fit") {
 		left = (w - level.width * scale) / 2;
-		top = metrics.wide
-			? (h - level.height * scale) / 2
-			: Math.min(0, (h - level.height * scale) * 0.18);
+		top =
+			metrics.wide || Boolean(activeRoomScene())
+				? (h - level.height * scale) / 2
+				: Math.min(0, (h - level.height * scale) * 0.18);
 	} else {
 		left = w / 2 - logicalX * scale;
 		top = h / 2 - logicalY * scale;
@@ -1437,6 +1491,7 @@ function openPanel(which: NonNullable<typeof panel>) {
 	$("close").focus({ preventScroll: true });
 }
 function closePanel() {
+	if (panel === "new-game") resetSnapshot = null;
 	if (panel === "conflict") dismissedCloudChoice = choiceKey();
 	if (panel === "conflict" && cloud?.status === "preview")
 		cloud.cancelPreview();
@@ -1604,6 +1659,70 @@ window.addEventListener("curio-install-changed", () => {
 });
 renderInstallOffer();
 
+function newGameBlocked(): string | null {
+	if (unavailablePack)
+		return "Your existing saved room needs a compatible game update.";
+	if (!canWriteLocal() || !localIsDurable())
+		return "A writable device save is required to keep a recovery copy before restarting.";
+	if (cloud?.pending)
+		return "Finish the current cloud save operation or comparison before starting a new game.";
+	return null;
+}
+function openNewGame() {
+	const blocked = newGameBlocked();
+	if (blocked) {
+		notify(blocked);
+		return;
+	}
+	resetSnapshot = JSON.stringify(current());
+	openPanel("new-game");
+}
+function confirmNewGame() {
+	const error = $("reset-error");
+	const blocked = newGameBlocked();
+	if (blocked) {
+		error.textContent = blocked;
+		return;
+	}
+	if (!resetSnapshot || JSON.stringify(current()) !== resetSnapshot) {
+		error.textContent =
+			"Your saved room changed. Cancel and open New game again to review the current progress.";
+		$<HTMLButtonElement>("confirm-new-game").disabled = true;
+		return;
+	}
+	try {
+		const firstTheme = themes[0],
+			first = generateLevel(firstTheme, 1);
+		const next: SaveData = {
+			version: 1,
+			levelNumber: 1,
+			themeId: firstTheme.id,
+			coins: STARTER_COINS,
+			level: first,
+			state: initialState(first, STARTER_COINS),
+			preferences: { ...prefs },
+		};
+		// Save the original checkpoint and new room atomically before replacing
+		// the visible board. Account linkage and invite preferences are untouched.
+		const stored = cloud
+			? cloud.resetLocal(next)
+			: resetLocalWithRecovery(next);
+		if (!stored) {
+			error.textContent =
+				"Could not save a recovery copy. Your current game has not been reset.";
+			return;
+		}
+		clearTimeout(cloudSyncTimer);
+		applySave(next);
+		resetSnapshot = null;
+		closePanel();
+		notify("New game started. Room 1 awaits!");
+		if (cloud?.connected) cloudCall(() => cloud!.sync(true));
+	} catch {
+		error.textContent =
+			"Could not start a new game. Your current progress has not been intentionally replaced.";
+	}
+}
 function renderPanel() {
 	const title = $("sheet-title"),
 		body = $("sheet-body");
@@ -1632,6 +1751,17 @@ function renderPanel() {
 			if (r.accepted) notify("Added one holding slot for this room.");
 		});
 		act("done-panel", closePanel);
+		return;
+	}
+	if (panel === "new-game") {
+		title.textContent = "Start over with a new game?";
+		const blocked = newGameBlocked();
+		body.innerHTML = `<div class="reset-summary"><span>Current game</span><strong>Room ${number} · ${state.coins} coins</strong><span class="reset-arrow">${ico("next")}</span><span>New game</span><strong>Room 1 · ${STARTER_COINS} coins</strong></div><p>All room progress, coins and purchased tray slots will reset. Your appearance, sound preferences and Google sign-in will stay as they are.</p><p>${cloud?.connected ? "The new game will sync to your account when safe. If another device changed its cloud save, you’ll choose which version to keep. " : ""}Your current device save is kept as a recovery copy before reset.</p><p id="reset-error" class="reset-error" role="alert">${esc(blocked || "")}</p><button class="primary" id="cancel-new-game">Keep playing</button><button class="danger-button" id="confirm-new-game" ${blocked ? "disabled" : ""}>Yes, start a new game</button>`;
+		act("cancel-new-game", () => {
+			resetSnapshot = null;
+			openPanel("settings");
+		});
+		act("confirm-new-game", confirmNewGame);
 		return;
 	}
 	if (panel === "restart") {
@@ -1781,6 +1911,12 @@ function renderPanel() {
 		btn.textContent = "Sign out";
 		body.querySelector(".setting-section .settings-actions")?.append(btn);
 	}
+	const resetSection = document.createElement("section");
+	resetSection.className = "setting-section reset-setting";
+	const resetBlocked = newGameBlocked();
+	resetSection.innerHTML = `<h3>Game progress</h3><p>${esc(resetBlocked || "Start again from Room 1 and reset your coins. Separate from restarting the current room.")}</p><button id="new-game" class="danger-outline" ${resetBlocked ? "disabled" : ""}>New game</button>`;
+	body.append(resetSection);
+	act("new-game", openNewGame);
 	act("restart", () => openPanel("restart"));
 	act("help-settings", () => openPanel("help"));
 	act("sign-in", () => cloudCall(() => cloud!.signIn()));

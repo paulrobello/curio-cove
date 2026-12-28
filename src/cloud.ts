@@ -14,7 +14,9 @@ import {
 	loadSave,
 	localIsDurable,
 	onBeforeSaveRelease,
+	RESET_PENDING_KEY,
 	replaceLocalFromCloud,
+	resetLocalWithRecovery,
 	saveProgress,
 	subscribeSaveSession,
 } from "./local-save";
@@ -40,6 +42,7 @@ export interface CloudController {
 	readonly cloudUpdatedAt: number | null;
 	readonly other: SaveData | null;
 	readonly history: readonly { value: SaveData; time: number }[];
+	resetLocal(next: SaveData): boolean;
 	signIn(): Promise<void>;
 	signOut(): Promise<void>;
 	sync(backup?: boolean): Promise<void>;
@@ -59,6 +62,7 @@ interface CloudDependencies {
 	persist: (data: SaveData) => boolean;
 	read: () => SaveData | null;
 	replace: (data: SaveData) => boolean;
+	reset: (data: SaveData) => boolean;
 	hold: () => () => void;
 	visible: () => boolean;
 	online: () => boolean;
@@ -79,6 +83,23 @@ export function createCloudController(
 	let disposed = false;
 	let inOperation = false;
 	let pendingBackup = false;
+	let deferSignInReconcile = false;
+	let explicitRestore = false;
+	// Treat unavailable marker storage as pending to fail safely.
+	function resetPending(): boolean {
+		try {
+			return dep.storage.getItem(RESET_PENDING_KEY) !== null;
+		} catch {
+			return true;
+		}
+	}
+	function clearReset() {
+		try {
+			dep.storage.removeItem(RESET_PENDING_KEY);
+		} catch {
+			/* Keep guard until storage becomes accessible again. */
+		}
+	}
 	let timer: ReturnType<typeof setInterval> | undefined;
 	let removeSession: (() => void) | undefined;
 	let removeRelease: (() => void) | undefined;
@@ -92,7 +113,17 @@ export function createCloudController(
 		return saved;
 	}
 	const saves = new GameSaves<SaveData>({
-		auth: dep.auth,
+		auth: {
+			current: () => dep.auth.current(),
+			signOut: () => dep.auth.signOut(),
+			signIn: async () => {
+				const user = await dep.auth.signIn();
+				// Package sign-in normally immediately reconciles. For a pending
+				// reset we need a revision-checked preview and backup instead.
+				deferSignInReconcile = resetPending();
+				return user;
+			},
+		},
 		transport: dep.transport,
 		storage: dep.storage,
 		key: dep.key,
@@ -101,11 +132,12 @@ export function createCloudController(
 		validate,
 		active: () =>
 			!disposed &&
+			!deferSignInReconcile &&
 			dep.writable() &&
 			dep.durable() &&
 			(inOperation || dep.visible()),
 		apply(value) {
-			if (!validate(value))
+			if (!validate(value) || (resetPending() && !explicitRestore))
 				throw new Error("Cloud save cannot be used with this game");
 			const prior = dep.read();
 			if (!dep.replace(value))
@@ -158,11 +190,24 @@ export function createCloudController(
 		await run(async () => {
 			const checkpoint = pendingBackup;
 			pendingBackup = false;
-			await saves.sync(checkpoint);
+			if (resetPending()) {
+				// Preview is read-only. Cancelling a preview only returns ready
+				// when the remote revision still equals the linked baseline.
+				await saves.preview();
+				if (saves.status !== "preview") return;
+				saves.cancelPreview();
+				if ((saves.status as Status) !== "ready") return;
+				// Explicit package resolve("local") re-checks that exact
+				// revision and always retains the previous cloud history copy.
+				await saves.resolve("local");
+				if ((saves.status as Status) === "ready") clearReset();
+			} else {
+				await saves.sync(checkpoint);
+			}
 		});
 	}
 	async function flush() {
-		if (!saves.connected || saves.status !== "ready") return;
+		if (!saves.connected || saves.status !== "ready" || resetPending()) return;
 		await run(() => saves.flush(), false);
 	}
 	function resume() {
@@ -209,7 +254,27 @@ export function createCloudController(
 		get history() {
 			return structuredClone(saves.history);
 		},
-		signIn: () => run(() => saves.signIn()),
+		resetLocal(next) {
+			if (
+				disposed ||
+				inOperation ||
+				!dep.writable() ||
+				!dep.durable() ||
+				!validate(next)
+			)
+				return false;
+			return dep.reset(next);
+		},
+		signIn: async () => {
+			await run(async () => {
+				try {
+					await saves.signIn();
+				} finally {
+					deferSignInReconcile = false;
+				}
+			});
+			if (resetPending()) await sync(true);
+		},
 		// Disconnect only, preserving local and cloud progress.
 		signOut: () =>
 			saves.connected || saves.status === "logoutFailed"
@@ -233,7 +298,13 @@ export function createCloudController(
 			)
 				return Promise.resolve();
 			return run(async () => {
-				await saves.resolve(choice);
+				explicitRestore = choice !== "local";
+				try {
+					await saves.resolve(choice);
+					if (saves.status === "ready") clearReset();
+				} finally {
+					explicitRestore = false;
+				}
 			});
 		},
 		cancelPreview() {
@@ -289,6 +360,7 @@ export function createCloud(options: CloudOptions): CloudController | null {
 		persist: saveProgress,
 		read: loadSave,
 		replace: replaceLocalFromCloud,
+		reset: resetLocalWithRecovery,
 		hold: holdSaveOwnership,
 		visible: () => document.visibilityState === "visible",
 		online: () => navigator.onLine,

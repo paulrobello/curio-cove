@@ -7,9 +7,12 @@ import type {
 	MoveResult,
 	PileSurface,
 	Quota,
+	SceneDefinition,
+	SceneZone,
 	Snapshot,
 	ThemeDefinition,
 } from "./contracts";
+import { scenes, validateScenes } from "./scenes";
 import { SPRITE_MASKS } from "./sprite-masks";
 
 export const BASE_CAPACITY = 5;
@@ -21,6 +24,7 @@ export const MAX_HISTORY = 20;
 const BOARD_WIDTH = 960;
 const BOARD_HEIGHT = 1440;
 const ENGINE_VERSION = "cc4";
+const SCENE_ENGINE_VERSION = "cc5";
 const ACTIVE_BASKETS = 3;
 
 type Random = () => number;
@@ -442,6 +446,7 @@ function makeQuotas(
 	types: ItemType[],
 	levelNumber: number,
 	random: Random,
+	sceneMode = false,
 ): Quota[] {
 	// Difficulty grows gently, then continues varying in cycles rather than
 	// getting infinitely crowded. The upper bound keeps phone play readable.
@@ -449,7 +454,9 @@ function makeQuotas(
 	const cycle = (levelNumber - 1) % 12;
 	const quotaCount = Math.min(
 		20,
-		6 + progression * 2 + (levelNumber > 3 ? cycle % 4 : 0),
+		sceneMode
+			? 9 + Math.max(0, progression - 1) + (levelNumber > 7 ? cycle % 3 : 0)
+			: 6 + progression * 2 + (levelNumber > 3 ? cycle % 4 : 0),
 	);
 	const quotas: Quota[] = [];
 	for (let i = 0; i < quotaCount; i++) {
@@ -458,8 +465,18 @@ function makeQuotas(
 		);
 		const candidates = types.filter((type) => !recent.has(type.typeId));
 		const type = choose(random, candidates.length ? candidates : types);
-		const min = levelNumber <= 2 ? 2 : 3;
-		const max = levelNumber <= 2 ? 3 : progression < 4 ? 4 : 5;
+		const min = sceneMode ? 3 : levelNumber <= 2 ? 2 : 3;
+		const max = sceneMode
+			? levelNumber === 1
+				? 3
+				: progression < 4
+					? 4
+					: 5
+			: levelNumber <= 2
+				? 3
+				: progression < 4
+					? 4
+					: 5;
 		quotas.push({
 			id: `q${i + 1}`,
 			typeId: type.typeId,
@@ -724,6 +741,115 @@ function playBounds(
 	};
 }
 
+type ScenePlan = {
+	scene: SceneDefinition;
+	dimensions: Dimensions;
+	piles: Pile[];
+	sizeBase: number;
+};
+
+function logicalSceneDimensions(
+	scene: SceneDefinition,
+	short: number,
+): Dimensions {
+	const factor = short / Math.min(scene.width, scene.height);
+	return {
+		width: Math.round(scene.width * factor),
+		height: Math.round(scene.height * factor),
+	};
+}
+
+function scenePlan(
+	scene: SceneDefinition,
+	total: number,
+	level: number,
+	random: Random,
+): ScenePlan | undefined {
+	const sizeBase = clamp(104, 154, 170 - total * 0.72);
+	const fraction = scene.zones.reduce(
+		(sum, zone) => sum + zone.width * zone.height,
+		0,
+	);
+	const ratio =
+		Math.max(scene.width, scene.height) / Math.min(scene.width, scene.height);
+	// Scale the illustration, never distort its aspect. Keep the item
+	// logical size independently readable as busier rooms gain scroll area.
+	const densityShort = Math.sqrt(
+		(total * sizeBase ** 2 * 1.45) / (Math.max(0.035, fraction) * ratio),
+	);
+	const hasContact = scene.zones.some((zone) => zone.contact);
+	const progressShort =
+		(hasContact ? 1488 : 960) + Math.min(420, Math.log2(level) * 44);
+	const short =
+		Math.ceil(clamp(960, 2600, Math.max(densityShort, progressShort)) / 16) *
+		16;
+	const dimensions = logicalSceneDimensions(scene, short);
+	const candidates = scene.zones.flatMap((zone) => {
+		const bounds = {
+			minX: Math.ceil(zone.x * dimensions.width),
+			minY: Math.ceil(zone.y * dimensions.height),
+			maxX: Math.floor((zone.x + zone.width) * dimensions.width),
+			maxY: Math.floor((zone.y + zone.height) * dimensions.height),
+		};
+		const w = bounds.maxX - bounds.minX,
+			h = bounds.maxY - bounds.minY;
+		// A narrow shelf that cannot hold even an 80px rotating sprite is
+		// safer left empty than rendered on the illustrated wall or face.
+		if (zone.contact) {
+			if (w < 132 || h < 20 || bounds.minY < sizeBase * 0.75) return [];
+		} else if (Math.min(w, h) < 132) return [];
+		// Shallow tables carry a whole projected object above the top, so
+		// use equivalent playable area rather than literal tabletop area.
+		return [
+			{
+				bounds,
+				area: w * (zone.contact ? Math.max(h, sizeBase * 1.2) : h),
+				contact: zone.contact,
+			},
+		];
+	});
+	if (!candidates.length) return;
+	const totalArea = candidates.reduce(
+		(sum, candidate) => sum + candidate.area,
+		0,
+	);
+	const goal = clamp(4, 14, Math.round(4 + total / 9));
+	const groups = candidates.map(({ bounds, area, contact }) => {
+		const count = clamp(1, 5, Math.round((goal * area) / totalArea));
+		if (contact) {
+			const width = bounds.maxX - bounds.minX;
+			const columns = Math.min(
+				count,
+				Math.max(1, Math.floor(width / (sizeBase * 1.55))),
+			);
+			return Array.from({ length: columns }, (_, i): Pile => {
+				const b = {
+					...bounds,
+					minX: Math.ceil(bounds.minX + (width * i) / columns),
+					maxX: Math.floor(bounds.minX + (width * (i + 1)) / columns),
+				};
+				return {
+					bounds: b,
+					center: { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 },
+					items: [],
+					contact: dimensions,
+				};
+			});
+		}
+		return makePiles(bounds, total, sizeBase * 1.05, random, count);
+	});
+	// Round-robin over every zone first, then revisit subdivisions of broad
+	// floors/counters, so small but valid shelves also get objects.
+	const piles: Pile[] = [];
+	for (let i = 0; i < Math.max(...groups.map((group) => group.length)); i++) {
+		for (const group of groups) {
+			const pile = group[i];
+			if (pile) piles.push(pile);
+		}
+	}
+	return { scene, dimensions, piles, sizeBase };
+}
+
 /** Circumscribed radius guarantees even a rotated sprite stays on the surface. */
 function spriteRadius(size: number): number {
 	return size * Math.SQRT1_2;
@@ -737,17 +863,23 @@ function roundPoint(point: Point): Point {
 	return { x: Math.round(point.x), y: Math.round(point.y) };
 }
 
-type Pile = { bounds: PlayBounds; center: Point; items: BoardItem[] };
+type Pile = {
+	bounds: PlayBounds;
+	center: Point;
+	items: BoardItem[];
+	contact?: Dimensions;
+};
 
 function makePiles(
 	bounds: PlayBounds,
 	total: number,
 	size: number,
 	random: Random,
+	requestedCount?: number,
 ): Pile[] {
 	const w = bounds.maxX - bounds.minX;
 	const h = bounds.maxY - bounds.minY;
-	const count = clamp(3, 13, Math.round(3 + total / 10));
+	const count = requestedCount ?? clamp(3, 13, Math.round(3 + total / 10));
 	const aspect = w / h;
 	const cols = Math.max(1, Math.round(Math.sqrt(count * aspect)));
 	const rows = Math.ceil(count / cols);
@@ -788,8 +920,92 @@ function makePiles(
 	return piles;
 }
 
-function clampToPile(point: Point, size: number, pile: Pile): Point {
+/** Relative opaque bounds of the rotated sprite, with conservative mask-cell padding. */
+export function contactGeometry(
+	item: BoardItem,
+	rows?: readonly number[],
+): PlayBounds {
+	const radius = spriteRadius(item.size);
+	if (rows?.length === 16) {
+		const shape = silhouette({ ...item, x: 0, y: 0 }, rows);
+		if (shape.points.length) {
+			const pad = (Math.SQRT1_2 * item.size) / 16;
+			return {
+				minX: Math.max(
+					-radius,
+					Math.min(...shape.points.map((p) => p.x)) - pad,
+				),
+				maxX: Math.min(radius, Math.max(...shape.points.map((p) => p.x)) + pad),
+				minY: Math.max(
+					-radius,
+					Math.min(...shape.points.map((p) => p.y)) - pad,
+				),
+				maxY: Math.min(radius, Math.max(...shape.points.map((p) => p.y)) + pad),
+			};
+		}
+	}
+	return { minX: -radius, minY: -radius, maxX: radius, maxY: radius };
+}
+
+/** Test an item's actual permitted placement, including tabletop contact zones. */
+export function itemTouchesZone(
+	level: Dimensions,
+	item: BoardItem,
+	zone: SceneZone,
+	rows?: readonly number[],
+): boolean {
+	const radius = spriteRadius(item.size);
+	if (!zone.contact) {
+		return (
+			item.x - radius >= zone.x * level.width &&
+			item.x + radius <= (zone.x + zone.width) * level.width &&
+			item.y - radius >= zone.y * level.height &&
+			item.y + radius <= (zone.y + zone.height) * level.height
+		);
+	}
+	const shape = contactGeometry(item, rows);
+	const bottom = item.y + shape.maxY;
+	return (
+		item.x + shape.minX >= zone.x * level.width &&
+		item.x + shape.maxX <= (zone.x + zone.width) * level.width &&
+		bottom >= zone.y * level.height &&
+		bottom <= (zone.y + zone.height) * level.height &&
+		item.x - radius >= 0 &&
+		item.x + radius <= level.width &&
+		item.y - radius >= 0 &&
+		item.y + radius <= level.height
+	);
+}
+
+function clampToPile(
+	point: Point,
+	size: number,
+	pile: Pile,
+	footprint?: PlayBounds,
+): Point {
 	const pad = Math.ceil(spriteRadius(size) + 8);
+	if (pile.contact && footprint) {
+		const minX = Math.max(
+			pad,
+			Math.ceil(pile.bounds.minX - footprint.minX + 3),
+		);
+		const maxX = Math.min(
+			pile.contact.width - pad,
+			Math.floor(pile.bounds.maxX - footprint.maxX - 3),
+		);
+		const minY = Math.max(
+			pad,
+			Math.ceil(pile.bounds.minY - footprint.maxY + 3),
+		);
+		const maxY = Math.min(
+			pile.contact.height - pad,
+			Math.floor(pile.bounds.maxY - footprint.maxY - 3),
+		);
+		return roundPoint({
+			x: clamp(minX, maxX, point.x),
+			y: clamp(minY, maxY, point.y),
+		});
+	}
 	return roundPoint({
 		x: clamp(pile.bounds.minX + pad, pile.bounds.maxX - pad, point.x),
 		y: clamp(pile.bounds.minY + pad, pile.bounds.maxY - pad, point.y),
@@ -846,15 +1062,19 @@ function choosePilePlacement(
 	parked: ReadonlySet<string>,
 	silhouettes: ReadonlyMap<string, Silhouette>,
 	level: number,
+	otherPlaced?: readonly BoardItem[],
 ): Point {
+	const footprint = pile.contact ? contactGeometry(item, rows) : undefined;
+	const center = { ...pile.center, y: pile.center.y - (footprint?.maxY ?? 0) };
 	if (!pile.items.length)
 		return clampToPile(
 			{
-				x: pile.center.x + (random() - 0.5) * item.size * 0.65,
-				y: pile.center.y + (random() - 0.5) * item.size * 0.45,
+				x: center.x + (random() - 0.5) * item.size * 0.65,
+				y: center.y + (random() - 0.5) * item.size * 0.45,
 			},
 			item.size,
 			pile,
+			footprint,
 		);
 	const preferred = pile.items.filter((other) => parked.has(other.id));
 	const anchors = preferred.length && random() < 0.38 ? preferred : pile.items;
@@ -864,12 +1084,11 @@ function choosePilePlacement(
 	const target = overlap
 		? 0.19 + Math.min(0.11, Math.log2(level) * 0.014)
 		: 0.045;
-	let best = clampToPile(pile.center, item.size, pile);
+	let best = clampToPile(center, item.size, pile, footprint);
 	let bestScore = -Infinity;
 	// Stagger back/middle/front runs rather than placing every sprite on
 	// one flat line. The painter's order stays tied to the witness.
-	const stratumY =
-		pile.center.y + ((pile.items.length % 3) - 1) * item.size * 0.38;
+	const stratumY = center.y + ((pile.items.length % 3) - 1) * item.size * 0.38;
 	for (let attempt = 0; attempt < 32; attempt++) {
 		const anchor = choose(random, anchors);
 		const angle = random() * Math.PI * 2;
@@ -888,15 +1107,21 @@ function choosePilePlacement(
 							random() * (pile.bounds.maxX - pile.bounds.minX),
 						y:
 							pile.bounds.minY +
-							random() * (pile.bounds.maxY - pile.bounds.minY),
+							random() * (pile.bounds.maxY - pile.bounds.minY) -
+							(footprint?.maxY ?? 0),
 					},
 			item.size,
 			pile,
+			footprint,
 		);
 		const probe = { ...item, ...candidate };
-		const coverage = coveredFraction(probe, rows, pile.items, silhouettes);
-		const centerDistance =
-			distance(candidate, pile.center) / Math.max(item.size, 1);
+		const coverage = coveredFraction(
+			probe,
+			rows,
+			otherPlaced ?? pile.items,
+			silhouettes,
+		);
+		const centerDistance = distance(candidate, center) / Math.max(item.size, 1);
 		const closePenalty =
 			Math.max(
 				0,
@@ -1017,6 +1242,7 @@ function layOut(
 	random: Random,
 	bounds: PlayBounds,
 	types: readonly ItemType[],
+	plan?: ScenePlan,
 ): void {
 	const byId = itemMap(level);
 	const typeMap = new Map(types.map((type) => [type.typeId, type]));
@@ -1027,17 +1253,15 @@ function layOut(
 		((bounds.maxX - bounds.minX) * (bounds.maxY - bounds.minY)) /
 			(level.width * level.height),
 	);
-	const sizeBase = clamp(104, 174, 218 - total * 1.47) * areaScale;
+	const sizeBase =
+		plan?.sizeBase ?? clamp(104, 174, 218 - total * 1.47) * areaScale;
 	const maxSize = Math.floor(
 		(Math.min(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY) / 2 - 10) /
 			Math.SQRT1_2,
 	);
-	const piles = makePiles(
-		bounds,
-		total,
-		Math.min(sizeBase * 1.12, maxSize),
-		random,
-	);
+	const piles =
+		plan?.piles ??
+		makePiles(bounds, total, Math.min(sizeBase * 1.12, maxSize), random);
 
 	for (let index = 0; index < solution.length; index++) {
 		const id = requireValue(solution[index], "Missing witness step.");
@@ -1051,14 +1275,17 @@ function layOut(
 			Math.floor(
 				(Math.min(
 					pile.bounds.maxX - pile.bounds.minX,
-					pile.bounds.maxY - pile.bounds.minY,
+					pile.contact ? Infinity : pile.bounds.maxY - pile.bounds.minY,
 				) /
 					2 -
 					9) /
 					Math.SQRT1_2,
 			),
 		);
-		item.size = Math.min(size, pileMaxSize);
+		item.size = Math.min(
+			pile.contact ? Math.max(80, Math.round(size * 0.86)) : size,
+			pileMaxSize,
+		);
 		const tilt = UPRIGHT_TYPES.has(item.typeId) ? 12 : 38;
 		item.angle = integer(random, -tilt, tilt);
 		const path = typeMap.get(item.typeId)?.variants[item.variant];
@@ -1071,6 +1298,7 @@ function layOut(
 			parked,
 			silhouettes,
 			level.number,
+			plan ? placed : undefined,
 		);
 		item.x = point.x;
 		item.y = point.y;
@@ -1094,7 +1322,8 @@ function layOut(
 		placed.push(item);
 	}
 	level.items.sort((a, b) => a.layer - b.layer);
-	level.surfaces = surfacesForPiles(piles, bounds, random, level.height);
+	if (!plan)
+		level.surfaces = surfacesForPiles(piles, bounds, random, level.height);
 }
 
 /**
@@ -1105,17 +1334,49 @@ function layOut(
 export function generateLevel(
 	theme: ThemeDefinition,
 	level: number,
+	catalog: readonly SceneDefinition[] = scenes,
 ): LevelDefinition {
 	if (!Number.isSafeInteger(level) || level < 1)
 		throw new RangeError("Level must be a positive safe integer.");
 	const types = canonicalTypes(theme);
-	const seed = `${ENGINE_VERSION}:${theme.id}:${level}`;
+	const sceneCandidates = (
+		catalog === scenes ? scenes : validateScenes(catalog)
+	).filter((scene) => scene.themeId === theme.id);
+	let plan: ScenePlan | undefined;
+	if (sceneCandidates.length) {
+		const selection = seededRandom(
+			`${SCENE_ENGINE_VERSION}:${theme.id}:${level}:scene`,
+		);
+		const first = integer(selection, 0, sceneCandidates.length - 1);
+		const quotas = makeQuotas(
+			types,
+			level,
+			seededRandom(`${SCENE_ENGINE_VERSION}:${theme.id}:${level}:quotas`),
+			true,
+		);
+		for (let i = 0; i < sceneCandidates.length; i++) {
+			const scene = requireValue(
+				sceneCandidates[(first + i) % sceneCandidates.length],
+				"Missing scene.",
+			);
+			plan = scenePlan(
+				scene,
+				quotas.reduce((sum, q) => sum + q.target, 0),
+				level,
+				seededRandom(`${SCENE_ENGINE_VERSION}:${theme.id}:${level}:zones`),
+			);
+			if (plan) break;
+		}
+	}
+	const seed = `${plan ? SCENE_ENGINE_VERSION : ENGINE_VERSION}:${theme.id}:${level}`;
 	const quotaRandom = seededRandom(`${seed}:quotas`);
 	const itemRandom = seededRandom(`${seed}:sprites`);
 	const solutionRandom = seededRandom(`${seed}:witness`);
 	const layoutRandom = seededRandom(`${seed}:layout`);
-	const dimensions = boardDimensions(level, seededRandom(`${seed}:envelope`));
-	const quotas = makeQuotas(types, level, quotaRandom);
+	const dimensions =
+		plan?.dimensions ??
+		boardDimensions(level, seededRandom(`${seed}:envelope`));
+	const quotas = makeQuotas(types, level, quotaRandom, !!plan);
 	const definition: LevelDefinition = {
 		seed,
 		themeId: theme.id,
@@ -1124,16 +1385,13 @@ export function generateLevel(
 		items: makeItemPool(quotas, types, itemRandom),
 		quotas,
 		solution: [],
+		...(plan ? { sceneId: plan.scene.id } : {}),
 	};
 	const { solution, parked } = planSolution(definition, solutionRandom);
 	definition.solution = solution;
-	layOut(
-		definition,
-		solution,
-		parked,
-		layoutRandom,
-		playBounds(theme, dimensions),
-		types,
-	);
+	const bounds = plan
+		? { minX: 0, minY: 0, maxX: dimensions.width, maxY: dimensions.height }
+		: playBounds(theme, dimensions);
+	layOut(definition, solution, parked, layoutRandom, bounds, types, plan);
 	return definition;
 }

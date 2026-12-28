@@ -3,6 +3,7 @@ import type {
 	BoardItem,
 	GameState,
 	LevelDefinition,
+	SceneDefinition,
 	ThemeDefinition,
 } from "../src/contracts";
 import {
@@ -10,21 +11,25 @@ import {
 	buyHint,
 	buyOverflow,
 	completionReward,
-	generateLevel,
+	generateLevel as generateFromCatalog,
 	HINT_COST,
 	hasSilhouetteOverlap,
 	hintItem,
 	initialState,
 	isExposed,
+	itemTouchesZone,
 	MAX_CAPACITY,
 	MAX_HISTORY,
 	OVERFLOW_COST,
 	tapItem,
 	undo,
 } from "../src/engine";
-
+import { sceneById, scenes, validateScenes } from "../src/scenes";
 import { SPRITE_MASKS } from "../src/sprite-masks";
 import { themes } from "../src/themes";
+
+const generateLevel = (theme: ThemeDefinition, level: number) =>
+	generateFromCatalog(theme, level, []);
 
 function theme(id: string, count = 12): ThemeDefinition {
 	return {
@@ -679,4 +684,217 @@ describe("procedural construction", () => {
 			}
 		}
 	}, 20_000);
+});
+
+function verifySceneBoard(
+	level: LevelDefinition,
+	scene: SceneDefinition,
+	theme?: ThemeDefinition,
+): void {
+	expect(level.seed.startsWith("cc5:")).toBe(true);
+	expect(level.sceneId).toBe(scene.id);
+	expect(level.surfaces).toBeUndefined();
+	expect(
+		Math.abs(level.width / level.height - scene.width / scene.height),
+	).toBeLessThan(0.003);
+	expect(Math.min(level.width, level.height)).toBeGreaterThanOrEqual(960);
+	expect(Math.max(level.width, level.height)).toBeLessThanOrEqual(16384);
+	for (const item of level.items) {
+		const path = theme?.items.find((type) => type.typeId === item.typeId)
+			?.variants[item.variant];
+		const rows = path ? SPRITE_MASKS[path] : undefined;
+		expect(item.size).toBeGreaterThanOrEqual(80);
+		if (!scene.zones.some((zone) => itemTouchesZone(level, item, zone, rows)))
+			throw new Error(`Item outside declared zones: ${level.seed} ${item.id}`);
+	}
+	if (level.number === 1) expect(level.items.length).toBeGreaterThanOrEqual(24);
+	if (level.number === 1) expect(level.items.length).toBeLessThanOrEqual(30);
+
+	let state = initialState(level, 0);
+	for (const id of level.solution) {
+		const move = tapItem(level, state, id);
+		if (!move.accepted || move.state.capacity !== BASE_CAPACITY)
+			throw new Error(`Scene witness failed: ${level.seed}`);
+		state = move.state;
+	}
+	expect(state.completed).toBe(true);
+}
+
+describe("illustrated room scenes", () => {
+	const t = theme("room-scene-fixture");
+	const scene: SceneDefinition = {
+		id: "wide-room",
+		themeId: t.id,
+		path: "assets/scenes/wide-room.webp",
+		width: 1536,
+		height: 1024,
+		zones: [
+			{ id: "table", kind: "desk", x: 0.08, y: 0.4, width: 0.4, height: 0.22 },
+			{
+				id: "shelf",
+				kind: "shelf",
+				x: 0.53,
+				y: 0.28,
+				width: 0.39,
+				height: 0.16,
+			},
+			{
+				id: "floor",
+				kind: "floor",
+				x: 0.12,
+				y: 0.7,
+				width: 0.76,
+				height: 0.26,
+			},
+			{
+				id: "tiny",
+				kind: "counter",
+				x: 0.01,
+				y: 0.01,
+				width: 0.005,
+				height: 0.005,
+			},
+		],
+	};
+	const portrait = { ...scene, id: "portrait-room", width: 1024, height: 1536 };
+	test("wide and portrait scenes use native aspect, legal zones, deterministic witnesses, and preserve early readable objects", () => {
+		for (const entry of [scene, portrait]) {
+			for (const number of [1, 2, 12, 100, 10000]) {
+				const board = generateFromCatalog(t, number, [entry]);
+				verifySceneBoard(board, entry);
+				expect(generateFromCatalog(t, number, [entry])).toEqual(board);
+				const validZones = entry.zones.slice(0, 3);
+				expect(
+					validZones.every((zone) =>
+						board.items.some(
+							(item) =>
+								item.x >= zone.x * board.width &&
+								item.x <= (zone.x + zone.width) * board.width &&
+								item.y >= zone.y * board.height &&
+								item.y <= (zone.y + zone.height) * board.height,
+						),
+					),
+				).toBe(true);
+			}
+		}
+	});
+	test("shallow tabletop contact allows naturally upright sprites and fills all three desks plus floor", () => {
+		const classroom = themes.find((t) => t.id === "classroom");
+		if (!classroom) throw new Error("Missing classroom theme.");
+		const tableScene: SceneDefinition = {
+			id: "classroom-contact-fixture",
+			themeId: classroom.id,
+			path: "assets/scenes/classroom.webp",
+			width: 1086,
+			height: 1448,
+			zones: [
+				{
+					id: "desk1",
+					x: 0.08,
+					y: 0.42,
+					width: 0.36,
+					height: 0.037,
+					kind: "desk",
+					contact: true,
+				},
+				{
+					id: "desk2",
+					x: 0.56,
+					y: 0.42,
+					width: 0.35,
+					height: 0.052,
+					kind: "desk",
+					contact: true,
+				},
+				{
+					id: "desk3",
+					x: 0.25,
+					y: 0.6,
+					width: 0.5,
+					height: 0.066,
+					kind: "desk",
+					contact: true,
+				},
+				{
+					id: "floor",
+					x: 0.08,
+					y: 0.76,
+					width: 0.84,
+					height: 0.2,
+					kind: "floor",
+				},
+			],
+		};
+		for (const number of [1, 2, 3, 15, 100, 1000, 100000]) {
+			const board = generateFromCatalog(classroom, number, [tableScene]);
+			verifySceneBoard(board, tableScene, classroom);
+			for (const zone of tableScene.zones) {
+				const count = board.items.filter((item) => {
+					const path = classroom.items.find(
+						(type) => type.typeId === item.typeId,
+					)?.variants[item.variant];
+					return itemTouchesZone(
+						board,
+						item,
+						zone,
+						path ? SPRITE_MASKS[path] : undefined,
+					);
+				}).length;
+				expect(count).toBeGreaterThan(0);
+			}
+			expect(board.items.every((item) => item.size >= 80)).toBe(true);
+		}
+	});
+	test("invalid zones are filtered and missing/unusable scene catalog falls back to exact cc4", () => {
+		const invalid = {
+			...scene,
+			zones: scene.zones.slice(0, 1).map((zone) => ({ ...zone, x: -0.2 })),
+		};
+		expect(validateScenes([invalid])).toEqual([]);
+		const tiny = { ...scene, zones: scene.zones.slice(3, 4) };
+		expect(generateFromCatalog(t, 1, [tiny])).toEqual(generateLevel(t, 1));
+		expect(generateFromCatalog(t, 1, [])).toEqual(generateLevel(t, 1));
+		expect(
+			generateFromCatalog({ ...t, id: "other-theme" }, 1, [
+				scene,
+			]).seed.startsWith("cc4:"),
+		).toBe(true);
+	});
+	test("each registered art scene contains all pieces and retains its solution witness", () => {
+		for (const entry of scenes) {
+			const theme = themes.find((t) => t.id === entry.themeId);
+			if (!theme) throw new Error(`Unknown theme: ${entry.themeId}`);
+			expect(sceneById(entry.id)).toBe(entry);
+			for (const number of [1, 2, 3, 15, 100, 1000, 100000]) {
+				const board = generateFromCatalog(theme, number, [entry]);
+				verifySceneBoard(board, entry, theme);
+				if (number <= 2) {
+					const occupied = entry.zones.filter((zone) =>
+						board.items.some((item) => {
+							const path = theme.items.find(
+								(type) => type.typeId === item.typeId,
+							)?.variants[item.variant];
+							return itemTouchesZone(
+								board,
+								item,
+								zone,
+								path ? SPRITE_MASKS[path] : undefined,
+							);
+						}),
+					);
+					expect(occupied.some((zone) => zone.kind === "floor")).toBe(true);
+					expect(
+						occupied.filter((zone) => zone.kind !== "floor").length,
+					).toBeGreaterThanOrEqual(2);
+					if (entry.themeId === "classroom")
+						expect(
+							occupied.filter((zone) => zone.kind === "desk").length,
+						).toBeGreaterThanOrEqual(3);
+					expect(
+						board.items.filter((item) => item.blockedBy.length).length,
+					).toBeGreaterThanOrEqual(Math.floor(board.items.length / 3));
+				}
+			}
+		}
+	});
 });

@@ -19,7 +19,7 @@
 
 ## Screenshots
 
-<img src="docs/gameplay.webp" width="340" alt="Actual mobile Sunny Classroom puzzle with stacked objects on raised surfaces and mats"> <img src="docs/gameplay-depth.webp" width="340" alt="Antique Shop in full-room Fit view with layered piles on trays and a display riser">
+<img src="docs/gameplay.webp" width="340" alt="Actual mobile Sunny Classroom with objects on desks, cabinet and floor (Fit view)"> <img src="docs/gameplay-depth.webp" width="340" alt="Sunny Classroom default zoom view with objects integrated into the scene">
 
 ## How to play
 
@@ -27,12 +27,12 @@ Tap a visible item to sort it into a matching basket. Each basket has a quota; f
 
 - Explore both horizontally and vertically as rooms grow wider and taller. Pinch to zoom, use the zoom controls, or use Fit to view the entire room.
 - Every generated room has a verified solution using the original five slots, without spending coins.
-- If you get stuck, use free undo or restart. Optional hints and extra holding slots cost in-game coins, earned by completing rooms.
+- If you get stuck, use free undo or restart the room. Settings includes a separately confirmed New Game action. Optional hints and extra holding slots cost in-game coins, earned by completing rooms.
 - No timers, ads, mandatory tutorials, energy bars or cutscenes. Take as long as you like.
 
 ## Features
 
-- Deterministic, modular puzzle generation, independently illustrated objects, rotating quota baskets, and layered 2.5D piles on raised surfaces.
+- Deterministic, modular puzzle generation, independently illustrated objects, rotating quota baskets, and layered 2.5D piles integrated into illustrated room furniture and floor areas.
 - Eleven modular illustrated worlds and 256 distinct collectible sprites, including classrooms, antique shops, craft studios, poolside picnics, bakeries, toy workshops, kitchens, flower shops, lost property, holiday workshops and music studios.
 - Relaxed, high-contrast mobile controls, light, dark and automatic appearance, and independent sound/music controls.
 - Installable PWA with a first-play installation offer, an install option in Settings, and offline play after the initial load.
@@ -67,6 +67,7 @@ The development server runs on loopback. Production hosting builds the static si
 - [Bright expansion packs](docs/ASSETS-EXPANSION-BRIGHT.md)
 - [Coast expansion packs](docs/ASSETS-EXPANSION-COAST.md)
 - [Bright raised-surface art](docs/ASSETS-DEPTH-BRIGHT.md) and [coastal raised-surface art](docs/ASSETS-DEPTH-COAST.md)
+- Full illustrated rooms: [Bright](docs/ASSETS-ROOMS-BRIGHT.md), [Coastal](docs/ASSETS-ROOMS-COAST.md), [Workshop and studio](docs/ASSETS-ROOMS-REVIEW.md)
 - [Cloud save design](docs/CLOUD.md)
 - [Audio](docs/AUDIO.md)
 - [Launch kit](docs/LAUNCH-KIT.md)
