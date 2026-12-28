@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.5.0] - 2026-12-27
+- Give newly generated rooms a layered 2.5D illustrated look with raised surfaces and intentionally stacked piles. Existing saved rooms remain unchanged.
+- Preserve no-boost solutions, transparent-sprite hit testing, and two-axis camera controls.
+
 ## [0.4.0] - 2026-12-27
 - New wide and tall room layouts from level two onward, with freely pannable rooms, readable zoom defaults, and a full-room Fit control.
 - Preserve existing board dimensions and deterministic, no-boost solutions.

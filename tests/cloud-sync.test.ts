@@ -6,7 +6,7 @@ import {
 } from "@paulrobello/game-saves";
 import { createCloudController } from "../src/cloud";
 import { createLocalStore } from "../src/local-save";
-import { fixture, memoryStorage } from "./cloud-save.test";
+import { fixture, memoryStorage, withSurfaces } from "./cloud-save.test";
 
 function server() {
 	const rows = new Map<string, Snapshot>();
@@ -42,13 +42,13 @@ function server() {
 		},
 	};
 }
-function device(remote: ReturnType<typeof server>, n = 1) {
+function device(remote: ReturnType<typeof server>, n = 1, decorated = false) {
 	const storage = memoryStorage();
 	let online = true,
 		writable = true,
 		user = "alice",
 		authCalls = 0;
-	let save = fixture(n);
+	let save = decorated ? withSurfaces(fixture(n)) : fixture(n);
 	const local = createLocalStore(storage, () => writable);
 	local.save(save);
 	const cloud = createCloudController(
@@ -215,4 +215,23 @@ test("never sends when local writer is held by another tab or storage fails", as
 	expect(remote.writes).toBe(1);
 	expect(d.cloud.status).toBe("local-unavailable");
 	d.cloud.dispose();
+});
+
+test("cloud preserves optional decorative surfaces and restores legacy saves", async () => {
+	const remote = server(),
+		a = device(remote, 3, true),
+		b = device(remote, 1);
+	await a.cloud.signIn();
+	await a.cloud.resolve("local");
+	await b.cloud.signIn();
+	await b.cloud.resolve("cloud");
+	expect(b.save).toEqual(a.save);
+	// Force an old serialization without the optional decorative field.
+	delete (b.save.level as unknown as Record<string, unknown>).surfaces;
+	await b.cloud.sync();
+	await a.cloud.sync();
+	expect(a.save).toEqual(b.save);
+	expect(Object.hasOwn(a.save.level, "surfaces")).toBe(false);
+	a.cloud.dispose();
+	b.cloud.dispose();
 });

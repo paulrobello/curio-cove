@@ -1,0 +1,446 @@
+[
+  {
+    "path": "assets/platforms/wood-riser.webp",
+    "width": 532,
+    "height": 324,
+    "top": [
+      [
+        0.15486,
+        0.06905
+      ],
+      [
+        0.93972,
+        0.06905
+      ],
+      [
+        0.8833,
+        0.6391
+      ],
+      [
+        0.05364,
+        0.6391
+      ]
+    ],
+    "themes": [
+      "classroom",
+      "antique",
+      "toy-shop",
+      "kitchen",
+      "garden-shop",
+      "lost-property",
+      "holiday",
+      "music-studio",
+      "bakery"
+    ],
+    "kind": "riser"
+  },
+  {
+    "path": "assets/platforms/wood-tray.webp",
+    "width": 532,
+    "height": 273,
+    "top": [
+      [
+        0.15583,
+        0.21078
+      ],
+      [
+        0.85851,
+        0.21078
+      ],
+      [
+        0.91428,
+        0.74257
+      ],
+      [
+        0.08253,
+        0.74257
+      ]
+    ],
+    "themes": [
+      "classroom",
+      "antique",
+      "toy-shop",
+      "kitchen",
+      "garden-shop",
+      "lost-property",
+      "holiday",
+      "music-studio",
+      "bakery"
+    ],
+    "kind": "tray"
+  },
+  {
+    "path": "assets/platforms/linen-riser.webp",
+    "width": 532,
+    "height": 328,
+    "top": [
+      [
+        0.14832,
+        0.06241
+      ],
+      [
+        0.93858,
+        0.06241
+      ],
+      [
+        0.89595,
+        0.6104
+      ],
+      [
+        0.04011,
+        0.6104
+      ]
+    ],
+    "themes": [
+      "bakery",
+      "classroom",
+      "craft",
+      "kitchen",
+      "antique",
+      "holiday",
+      "garden-shop"
+    ],
+    "kind": "box"
+  },
+  {
+    "path": "assets/platforms/pastel-riser.webp",
+    "width": 532,
+    "height": 298,
+    "top": [
+      [
+        0.13782,
+        0.07914
+      ],
+      [
+        0.9506,
+        0.07914
+      ],
+      [
+        0.88428,
+        0.66561
+      ],
+      [
+        0.046,
+        0.66561
+      ]
+    ],
+    "themes": [
+      "classroom",
+      "craft",
+      "poolside",
+      "bakery",
+      "toy-shop",
+      "garden-shop",
+      "music-studio"
+    ],
+    "kind": "riser"
+  },
+  {
+    "path": "assets/platforms/pastel-tray.webp",
+    "width": 532,
+    "height": 272,
+    "top": [
+      [
+        0.14526,
+        0.19439
+      ],
+      [
+        0.93029,
+        0.19439
+      ],
+      [
+        0.86952,
+        0.7091
+      ],
+      [
+        0.06971,
+        0.7091
+      ]
+    ],
+    "themes": [
+      "classroom",
+      "craft",
+      "poolside",
+      "bakery",
+      "toy-shop",
+      "garden-shop",
+      "music-studio"
+    ],
+    "kind": "tray"
+  },
+  {
+    "path": "assets/platforms/cloth-display.webp",
+    "width": 532,
+    "height": 295,
+    "top": [
+      [
+        0.14226,
+        0.07679
+      ],
+      [
+        0.95588,
+        0.07679
+      ],
+      [
+        0.91156,
+        0.72018
+      ],
+      [
+        0.04887,
+        0.72018
+      ]
+    ],
+    "themes": [
+      "craft",
+      "bakery",
+      "kitchen",
+      "classroom",
+      "toy-shop",
+      "holiday",
+      "garden-shop"
+    ],
+    "kind": "box"
+  },
+  {
+    "path": "assets/surfaces/dresser.webp",
+    "width": 640,
+    "height": 363,
+    "top": [
+      [
+        0.09652,
+        0.08032
+      ],
+      [
+        0.89605,
+        0.08032
+      ],
+      [
+        0.93674,
+        0.58993
+      ],
+      [
+        0.06193,
+        0.58993
+      ]
+    ],
+    "themes": [
+      "antique",
+      "lost-property",
+      "holiday"
+    ],
+    "kind": "riser"
+  },
+  {
+    "path": "assets/surfaces/wicker-tray.webp",
+    "width": 640,
+    "height": 361,
+    "top": [
+      [
+        0.2308,
+        0.2221
+      ],
+      [
+        0.76757,
+        0.2221
+      ],
+      [
+        0.84396,
+        0.67924
+      ],
+      [
+        0.15234,
+        0.67924
+      ]
+    ],
+    "themes": [
+      "antique",
+      "garden-shop",
+      "bakery",
+      "kitchen",
+      "poolside",
+      "holiday"
+    ],
+    "kind": "tray"
+  },
+  {
+    "path": "assets/surfaces/green-felt-tray.webp",
+    "width": 640,
+    "height": 366,
+    "top": [
+      [
+        0.10989,
+        0.10715
+      ],
+      [
+        0.90359,
+        0.10715
+      ],
+      [
+        0.94061,
+        0.77622
+      ],
+      [
+        0.06465,
+        0.77622
+      ]
+    ],
+    "themes": [
+      "antique",
+      "lost-property",
+      "holiday"
+    ],
+    "kind": "tray"
+  },
+  {
+    "path": "assets/surfaces/wood-steps.webp",
+    "width": 640,
+    "height": 346,
+    "top": [
+      [
+        0.11051,
+        0.08245
+      ],
+      [
+        0.88051,
+        0.08245
+      ],
+      [
+        0.95251,
+        0.74496
+      ],
+      [
+        0.05851,
+        0.74496
+      ]
+    ],
+    "themes": [
+      "antique",
+      "holiday",
+      "music-studio",
+      "bakery",
+      "kitchen",
+      "lost-property"
+    ],
+    "kind": "riser"
+  },
+  {
+    "path": "assets/surfaces/coastal-platform.webp",
+    "width": 640,
+    "height": 395,
+    "top": [
+      [
+        0.14235,
+        0.14395
+      ],
+      [
+        0.88695,
+        0.14395
+      ],
+      [
+        0.91673,
+        0.7363
+      ],
+      [
+        0.08491,
+        0.7363
+      ]
+    ],
+    "themes": [
+      "poolside",
+      "classroom",
+      "craft",
+      "toy-shop"
+    ],
+    "kind": "riser"
+  },
+  {
+    "path": "assets/surfaces/raised-board.webp",
+    "width": 640,
+    "height": 386,
+    "top": [
+      [
+        0.10926,
+        0.07503
+      ],
+      [
+        0.89933,
+        0.07503
+      ],
+      [
+        0.94555,
+        0.75421
+      ],
+      [
+        0.05463,
+        0.75421
+      ]
+    ],
+    "themes": [
+      "classroom",
+      "bakery",
+      "kitchen",
+      "garden-shop"
+    ],
+    "kind": "riser"
+  },
+  {
+    "path": "assets/surfaces/studio-tray.webp",
+    "width": 640,
+    "height": 391,
+    "top": [
+      [
+        0.12776,
+        0.18108
+      ],
+      [
+        0.88414,
+        0.18108
+      ],
+      [
+        0.92428,
+        0.74151
+      ],
+      [
+        0.0686,
+        0.74151
+      ]
+    ],
+    "themes": [
+      "music-studio",
+      "craft",
+      "classroom",
+      "toy-shop"
+    ],
+    "kind": "tray"
+  },
+  {
+    "path": "assets/surfaces/garden-crate.webp",
+    "width": 640,
+    "height": 377,
+    "top": [
+      [
+        0.1022,
+        0.14565
+      ],
+      [
+        0.89196,
+        0.14565
+      ],
+      [
+        0.93964,
+        0.69748
+      ],
+      [
+        0.05659,
+        0.69748
+      ]
+    ],
+    "themes": [
+      "garden-shop",
+      "kitchen",
+      "bakery",
+      "holiday"
+    ],
+    "kind": "box"
+  }
+]

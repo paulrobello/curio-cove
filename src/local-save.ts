@@ -13,6 +13,7 @@ export const RECOVERY_KEY = `${SAVE_KEY}.recovery`;
 // 512 KiB envelope. Leave headroom for envelope/copy timestamps and encoding.
 export const MAX_SAVE_BYTES = 120 * 1024;
 const MAX_ITEMS = 100;
+const MAX_SURFACES = 14;
 const MAX_HISTORY = 20;
 const MAX_CAPACITY = 9;
 const LOCK_NAME = `${SAVE_KEY}.writer`;
@@ -92,6 +93,43 @@ function boardItem(
 		ids(value.blockedBy, MAX_ITEMS)
 	);
 }
+/** Decorative geometry is persisted with the board, not derived from a
+ * newly generated layout during restoration. The original v1 format omitted it. */
+function validSurface(
+	value: unknown,
+	boardWidth: number,
+	boardHeight: number,
+): value is RecordValue {
+	if (!plain(value)) return false;
+	const fields = ["id", "x", "y", "width", "depth", "height", "type"];
+	if (Object.hasOwn(value, "angle")) fields.push("angle");
+	if (
+		!exact(value, fields) ||
+		!id(value.id) ||
+		!integer(value.x, 0, boardWidth) ||
+		!integer(value.y, 0, boardHeight) ||
+		!integer(value.width, 1, boardWidth) ||
+		!integer(value.depth, 1, boardHeight) ||
+		!integer(value.height, 0, boardHeight) ||
+		!(
+			value.type === "tray" ||
+			value.type === "box" ||
+			value.type === "riser" ||
+			value.type === "mat"
+		) ||
+		(Object.hasOwn(value, "angle") && value.angle !== 0)
+	)
+		return false;
+	// x/y is the center of the top face. Height extends downward in
+	// screen-space, so include the visible front face in the bounds.
+	return (
+		value.x - value.width / 2 >= 0 &&
+		value.x + value.width / 2 <= boardWidth &&
+		value.y - value.depth / 2 >= 0 &&
+		value.y + value.depth / 2 + value.height <= boardHeight
+	);
+}
+
 function counts(values: string[]): Map<string, number> {
 	const result = new Map<string, number>();
 	for (const value of values) result.set(value, (result.get(value) ?? 0) + 1);
@@ -107,17 +145,20 @@ function equalCounts(a: Map<string, number>, b: Map<string, number>): boolean {
 }
 
 export function isLevelDefinition(value: unknown): value is LevelDefinition {
+	if (!plain(value)) return false;
+	const fields = [
+		"seed",
+		"themeId",
+		"number",
+		"width",
+		"height",
+		"items",
+		"quotas",
+		"solution",
+	];
+	if (Object.hasOwn(value, "surfaces")) fields.push("surfaces");
 	if (
-		!exact(value, [
-			"seed",
-			"themeId",
-			"number",
-			"width",
-			"height",
-			"items",
-			"quotas",
-			"solution",
-		]) ||
+		!exact(value, fields) ||
 		typeof value.seed !== "string" ||
 		value.seed.length < 1 ||
 		value.seed.length > 128 ||
@@ -137,6 +178,20 @@ export function isLevelDefinition(value: unknown): value is LevelDefinition {
 		return false;
 	const width = value.width,
 		height = value.height;
+	if (Object.hasOwn(value, "surfaces")) {
+		if (
+			!Array.isArray(value.surfaces) ||
+			value.surfaces.length > MAX_SURFACES ||
+			!value.surfaces.every((surface) =>
+				validSurface(surface, width, height),
+			) ||
+			!ids(
+				value.surfaces.map((surface) => surface.id),
+				MAX_SURFACES,
+			)
+		)
+			return false;
+	}
 	if (
 		!value.items.every((item) => boardItem(item, width, height)) ||
 		!value.quotas.every(quota)

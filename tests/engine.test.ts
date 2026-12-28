@@ -416,6 +416,75 @@ describe("procedural construction", () => {
 		}
 	});
 
+	test("generated pile surfaces contain sprites, remain on-board, and form meaningful layers", () => {
+		for (const t of themes) {
+			for (const n of [1, 8, 100]) {
+				const level = generateLevel(t, n);
+				const surfaces = level.surfaces ?? [];
+				expect(surfaces.length).toBeGreaterThanOrEqual(3);
+				expect(surfaces.length).toBeLessThanOrEqual(14);
+				expect(
+					surfaces.filter(
+						(surface) => surface.type !== "mat" && surface.height >= 30,
+					).length,
+				).toBeGreaterThanOrEqual(2);
+				if (n === 1) expect(surfaces.length).toBeLessThanOrEqual(6);
+				expect(level.items.some((item) => item.blockedBy.length > 0)).toBe(
+					true,
+				);
+				for (const surface of surfaces) {
+					expect(surface.x - surface.width / 2).toBeGreaterThanOrEqual(0);
+					expect(surface.y - surface.depth / 2).toBeGreaterThanOrEqual(0);
+					expect(surface.x + surface.width / 2).toBeLessThanOrEqual(
+						level.width,
+					);
+					expect(
+						surface.y + surface.depth / 2 + surface.height,
+					).toBeLessThanOrEqual(level.height);
+					expect(
+						level.items.some(
+							(item) =>
+								Math.abs(item.x - surface.x) <= surface.width / 2 &&
+								Math.abs(item.y - surface.y) <= surface.depth / 2,
+						),
+					).toBe(true);
+				}
+				for (const item of level.items) {
+					const r = item.size * Math.SQRT1_2;
+					expect(Math.abs(item.angle)).toBeLessThanOrEqual(38);
+					if (
+						[
+							"bottle",
+							"cup",
+							"mug",
+							"teapot",
+							"perfume",
+							"succulent",
+							"watering-can",
+							"glue",
+							"mister",
+							"sunscreen",
+							"candle",
+							"robot",
+							"teddy",
+							"rubber-duck",
+							"cupcake",
+							"timer",
+							"drum",
+						].includes(item.typeId)
+					)
+						expect(Math.abs(item.angle)).toBeLessThanOrEqual(12);
+					expect(
+						surfaces.some(
+							(surface) =>
+								Math.abs(item.x - surface.x) + r <= surface.width / 2 &&
+								Math.abs(item.y - surface.y) + r <= surface.depth / 2,
+						),
+					).toBe(true);
+				}
+			}
+		}
+	});
 	test("room envelopes variety progresses without shrinking sprites or losing solvability", () => {
 		const t = theme("room-envelopes");
 		const first = generateLevel(t, 1);

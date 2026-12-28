@@ -15,9 +15,16 @@ export interface BoardItem {
 }
 export interface Quota { id: string; typeId: string; target: number }
 export interface ActiveQuota extends Quota { filled: number }
+/** Decorative raised surface. Top face center x/y, screen-space width/depth,
+ * and height extending down from the front edge. No collision or hit target. */
+export interface PileSurface {
+  id: string; x: number; y: number; width: number; depth: number; height: number;
+  type: "tray" | "box" | "riser" | "mat"; angle?: number;
+}
 export interface LevelDefinition {
   seed: string; themeId: string; number: number; width: number; height: number;
   items: BoardItem[]; quotas: Quota[]; solution: string[];
+  surfaces?: PileSurface[];
 }
 export interface Snapshot {
   remaining: string[]; held: string[]; active: ActiveQuota[]; nextQuota: number;

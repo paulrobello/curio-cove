@@ -5,6 +5,7 @@ import type {
 	ItemType,
 	LevelDefinition,
 	MoveResult,
+	PileSurface,
 	Quota,
 	Snapshot,
 	ThemeDefinition,
@@ -19,7 +20,7 @@ export const MAX_HISTORY = 20;
 
 const BOARD_WIDTH = 960;
 const BOARD_HEIGHT = 1440;
-const ENGINE_VERSION = "cc3";
+const ENGINE_VERSION = "cc4";
 const ACTIVE_BASKETS = 3;
 
 type Random = () => number;
@@ -728,16 +729,6 @@ function spriteRadius(size: number): number {
 	return size * Math.SQRT1_2;
 }
 
-function inBounds(point: Point, size: number, bounds: PlayBounds): boolean {
-	const pad = spriteRadius(size) + 4;
-	return (
-		point.x >= bounds.minX + pad &&
-		point.x <= bounds.maxX - pad &&
-		point.y >= bounds.minY + pad &&
-		point.y <= bounds.maxY - pad
-	);
-}
-
 function clamp(min: number, max: number, value: number): number {
 	return Math.max(min, Math.min(max, value));
 }
@@ -746,100 +737,182 @@ function roundPoint(point: Point): Point {
 	return { x: Math.round(point.x), y: Math.round(point.y) };
 }
 
-function randomPoint(
-	random: Random,
-	mode: number,
-	size: number,
-	index: number,
+type Pile = { bounds: PlayBounds; center: Point; items: BoardItem[] };
+
+function makePiles(
 	bounds: PlayBounds,
-): Point {
-	const margin = Math.ceil(spriteRadius(size) + 8);
-	const minX = bounds.minX + margin;
-	const maxX = bounds.maxX - margin;
-	const minY = bounds.minY + margin;
-	const maxY = bounds.maxY - margin;
-	let x = minX + random() * (maxX - minX);
-	let y = minY + random() * (maxY - minY);
-
-	// Four layout families: free scatter, softly staggered shelf bands,
-	// island-like piles, and offset diagonal work-surface lanes.
-	if (mode === 1) {
-		const row = integer(random, 0, 5);
-		y = minY + ((row + random() * 0.55) / 5.55) * (maxY - minY);
-	} else if (mode === 2) {
-		const col = integer(random, 0, 2);
-		const row = integer(random, 0, 3);
-		x = minX + ((col + random() * 0.5) / 2.5) * (maxX - minX);
-		y = minY + ((row + random() * 0.65) / 3.65) * (maxY - minY);
-	} else if (mode === 3) {
-		x =
-			minX +
-			(index % 2 ? 0.32 : 0.68) * (maxX - minX) +
-			(random() - 0.5) * (maxX - minX) * 0.48;
-		x = clamp(minX, maxX, x);
-	}
-	return roundPoint({ x, y });
-}
-
-function minGap(candidate: Placement, placed: readonly BoardItem[]): number {
-	if (placed.length === 0) return Infinity;
-	let score = Infinity;
-	for (const item of placed) {
-		score = Math.min(
-			score,
-			distance(candidate, item) - (candidate.size + item.size) * 0.5,
-		);
-	}
-	return score;
-}
-
-function choosePlacement(
-	random: Random,
-	mode: number,
+	total: number,
 	size: number,
-	index: number,
-	placed: readonly BoardItem[],
-	parked: ReadonlySet<string>,
-	overlapChance: number,
-	bounds: PlayBounds,
-): Point {
-	if (placed.length > 0 && random() < overlapChance) {
-		const preferred = placed.filter((item) => parked.has(item.id));
-		// A prior witness item that went into holding is a useful obstruction
-		// to reveal something sortable underneath. Also use ordinary piles.
-		const anchors =
-			preferred.length > 0 && random() < 0.45 ? preferred : placed;
-		for (let attempt = 0; attempt < 30; attempt++) {
-			const anchor = choose(random, anchors);
-			const angle = random() * 2 * Math.PI;
-			const offset = (anchor.size + size) * (0.27 + random() * 0.13);
-			const candidate = roundPoint({
-				x: anchor.x + Math.cos(angle) * offset,
-				y: anchor.y + Math.sin(angle) * offset,
+	random: Random,
+): Pile[] {
+	const w = bounds.maxX - bounds.minX;
+	const h = bounds.maxY - bounds.minY;
+	const count = clamp(3, 13, Math.round(3 + total / 10));
+	const aspect = w / h;
+	const cols = Math.max(1, Math.round(Math.sqrt(count * aspect)));
+	const rows = Math.ceil(count / cols);
+	const feasible = Math.min(w / cols, h / rows) >= size * 1.6;
+	if (!feasible)
+		return [
+			{
+				bounds,
+				center: {
+					x: (bounds.minX + bounds.maxX) / 2,
+					y: (bounds.minY + bounds.maxY) / 2,
+				},
+				items: [],
+			},
+		];
+	const piles: Pile[] = [];
+	for (let row = 0; row < rows; row++) {
+		const n = Math.min(cols, count - row * cols);
+		for (let col = 0; col < n; col++) {
+			const cellWidth = w / n;
+			const cellHeight = h / rows;
+			const cell: PlayBounds = {
+				minX: Math.ceil(bounds.minX + col * cellWidth + 5),
+				maxX: Math.floor(bounds.minX + (col + 1) * cellWidth - 5),
+				minY: Math.ceil(bounds.minY + row * cellHeight + 5),
+				maxY: Math.floor(bounds.minY + (row + 1) * cellHeight - 5),
+			};
+			piles.push({
+				bounds: cell,
+				center: {
+					x: (cell.minX + cell.maxX) / 2 + (random() - 0.5) * cellWidth * 0.16,
+					y: (cell.minY + cell.maxY) / 2 + (random() - 0.5) * cellHeight * 0.16,
+				},
+				items: [],
 			});
-			if (!inBounds(candidate, size, bounds)) continue;
-			const footprint = { ...candidate, size };
-			const blockers = placed.filter((item) => overlaps(footprint, item));
-			// Reject tightly centered overlaps and enormous blocker chains. We
-			// want the covered sprite to have enough of its outline visible.
-			if (blockers.length < 1 || blockers.length > 3) continue;
-			if (
-				blockers.some(
-					(item) => distance(candidate, item) < (size + item.size) * 0.19,
-				)
-			)
-				continue;
-			return candidate;
 		}
 	}
+	return piles;
+}
 
-	// Maximin sampling fills free areas first; seeded jitter retains an
-	// organic rather than grid-like look. Score uses logical sprite sizes.
-	let best = randomPoint(random, mode, size, index, bounds);
-	let bestScore = minGap({ ...best, size }, placed);
-	for (let attempt = 0; attempt < 26; attempt++) {
-		const candidate = randomPoint(random, mode, size, index, bounds);
-		const score = minGap({ ...candidate, size }, placed);
+function clampToPile(point: Point, size: number, pile: Pile): Point {
+	const pad = Math.ceil(spriteRadius(size) + 8);
+	return roundPoint({
+		x: clamp(pile.bounds.minX + pad, pile.bounds.maxX - pad, point.x),
+		y: clamp(pile.bounds.minY + pad, pile.bounds.maxY - pad, point.y),
+	});
+}
+
+function coveredFraction(
+	item: BoardItem,
+	rows: readonly number[] | undefined,
+	prior: readonly BoardItem[],
+	silhouettes: ReadonlyMap<string, Silhouette>,
+): number {
+	const near = prior.filter(
+		(other) =>
+			distance(item, other) <
+			spriteRadius(item.size) + spriteRadius(other.size),
+	);
+	if (near.length === 0) return 0;
+	if (rows?.length === 16) {
+		const lower = silhouette(item, rows);
+		if (lower.opaque) {
+			const shapes = near
+				.map((other) => silhouettes.get(other.id))
+				.filter((s): s is Silhouette => !!s);
+			if (shapes.length === near.length) {
+				let covered = 0;
+				for (const p of lower.points)
+					if (shapes.some((upper) => opaqueAt(upper, p))) covered++;
+				return covered / lower.opaque;
+			}
+		}
+	}
+	// Synthetic/test art without alpha masks: conservative circular overlap.
+	return Math.min(
+		1,
+		near.reduce(
+			(sum, other) =>
+				sum +
+				Math.max(
+					0,
+					1 - distance(item, other) / ((item.size + other.size) * 0.42),
+				) **
+					1.6,
+			0,
+		),
+	);
+}
+
+function choosePilePlacement(
+	random: Random,
+	item: BoardItem,
+	rows: readonly number[] | undefined,
+	pile: Pile,
+	parked: ReadonlySet<string>,
+	silhouettes: ReadonlyMap<string, Silhouette>,
+	level: number,
+): Point {
+	if (!pile.items.length)
+		return clampToPile(
+			{
+				x: pile.center.x + (random() - 0.5) * item.size * 0.65,
+				y: pile.center.y + (random() - 0.5) * item.size * 0.45,
+			},
+			item.size,
+			pile,
+		);
+	const preferred = pile.items.filter((other) => parked.has(other.id));
+	const anchors = preferred.length && random() < 0.38 ? preferred : pile.items;
+	// Most items intentionally overlap neighbors; a minority form loose
+	// edges of the same pile. Keep substantial visible area to stay readable.
+	const overlap = random() < 0.84;
+	const target = overlap
+		? 0.19 + Math.min(0.11, Math.log2(level) * 0.014)
+		: 0.045;
+	let best = clampToPile(pile.center, item.size, pile);
+	let bestScore = -Infinity;
+	// Stagger back/middle/front runs rather than placing every sprite on
+	// one flat line. The painter's order stays tied to the witness.
+	const stratumY =
+		pile.center.y + ((pile.items.length % 3) - 1) * item.size * 0.38;
+	for (let attempt = 0; attempt < 32; attempt++) {
+		const anchor = choose(random, anchors);
+		const angle = random() * Math.PI * 2;
+		const magnitude =
+			(anchor.size + item.size) *
+			(0.2 + random() * 0.19 + (overlap ? 0 : 0.15));
+		const candidate = clampToPile(
+			attempt < 24
+				? {
+						x: anchor.x + Math.cos(angle) * magnitude,
+						y: anchor.y + Math.sin(angle) * magnitude * 0.86,
+					}
+				: {
+						x:
+							pile.bounds.minX +
+							random() * (pile.bounds.maxX - pile.bounds.minX),
+						y:
+							pile.bounds.minY +
+							random() * (pile.bounds.maxY - pile.bounds.minY),
+					},
+			item.size,
+			pile,
+		);
+		const probe = { ...item, ...candidate };
+		const coverage = coveredFraction(probe, rows, pile.items, silhouettes);
+		const centerDistance =
+			distance(candidate, pile.center) / Math.max(item.size, 1);
+		const closePenalty =
+			Math.max(
+				0,
+				0.16 -
+					Math.min(
+						...pile.items.map(
+							(other) => distance(candidate, other) / (item.size + other.size),
+						),
+					),
+			) * 4;
+		const score =
+			-Math.abs(target - coverage) * 3 -
+			Math.max(0, coverage - 0.57) * 10 -
+			centerDistance * 0.065 -
+			(Math.abs(candidate.y - stratumY) / Math.max(item.size, 1)) * 0.06 -
+			closePenalty;
 		if (score > bestScore) {
 			best = candidate;
 			bestScore = score;
@@ -847,6 +920,95 @@ function choosePlacement(
 	}
 	return best;
 }
+
+function surfacesForPiles(
+	piles: readonly Pile[],
+	bounds: PlayBounds,
+	random: Random,
+	boardHeight: number,
+): PileSurface[] {
+	const surfaces: PileSurface[] = [];
+	const kinds: PileSurface["type"][] = ["tray", "box", "riser", "mat"];
+	for (const pile of piles) {
+		if (!pile.items.length) continue;
+		// At least two unmistakably raised, different surfaces in every
+		// multi-pile room. Remaining props vary without becoming all mats.
+		const drawn = choose(random, kinds);
+		const type =
+			surfaces.length === 0 ? "box" : surfaces.length === 1 ? "riser" : drawn;
+		const height =
+			type === "mat" ? 5 : type === "tray" ? 30 : type === "box" ? 52 : 44;
+		const minX = Math.max(
+			bounds.minX,
+			Math.floor(
+				Math.min(...pile.items.map((i) => i.x - spriteRadius(i.size))) - 12,
+			),
+		);
+		const maxX = Math.min(
+			bounds.maxX,
+			Math.ceil(
+				Math.max(...pile.items.map((i) => i.x + spriteRadius(i.size))) + 12,
+			),
+		);
+		const minY = Math.max(
+			bounds.minY,
+			Math.floor(
+				Math.min(...pile.items.map((i) => i.y - spriteRadius(i.size))) - 10,
+			),
+		);
+		const maxY = Math.min(
+			bounds.maxY,
+			Math.ceil(
+				Math.max(...pile.items.map((i) => i.y + spriteRadius(i.size))) + 10,
+			),
+		);
+		const x = Math.floor((minX + maxX) / 2);
+		const y = Math.floor((minY + maxY) / 2);
+		const width = Math.min(
+			2 * Math.min(x - bounds.minX, bounds.maxX - x),
+			2 * Math.max(x - minX, maxX - x),
+		);
+		const depth = Math.min(
+			2 * Math.min(y - bounds.minY, bounds.maxY - y),
+			2 * Math.max(y - minY, maxY - y),
+		);
+		const surfaceHeight = Math.max(
+			0,
+			Math.min(height, Math.floor(boardHeight - y - depth / 2)),
+		);
+		surfaces.push({
+			id: `p${surfaces.length + 1}`,
+			x,
+			y,
+			width,
+			depth,
+			height: surfaceHeight,
+			type,
+		});
+	}
+	return surfaces;
+}
+
+// Upright objects look suspended when tilted like loose stationery.
+const UPRIGHT_TYPES = new Set([
+	"bottle",
+	"cup",
+	"mug",
+	"teapot",
+	"perfume",
+	"succulent",
+	"watering-can",
+	"glue",
+	"mister",
+	"sunscreen",
+	"candle",
+	"robot",
+	"teddy",
+	"rubber-duck",
+	"cupcake",
+	"timer",
+	"drum",
+]);
 
 function layOut(
 	level: LevelDefinition,
@@ -860,7 +1022,6 @@ function layOut(
 	const typeMap = new Map(types.map((type) => [type.typeId, type]));
 	const silhouettes = new Map<string, Silhouette>();
 	const placed: BoardItem[] = [];
-	const mode = integer(random, 0, 3);
 	const total = level.items.length;
 	const areaScale = Math.sqrt(
 		((bounds.maxX - bounds.minX) * (bounds.maxY - bounds.minY)) /
@@ -871,34 +1032,55 @@ function layOut(
 		(Math.min(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY) / 2 - 10) /
 			Math.SQRT1_2,
 	);
-	const overlapChance = Math.min(0.72, 0.28 + Math.log2(level.number) * 0.065);
+	const piles = makePiles(
+		bounds,
+		total,
+		Math.min(sizeBase * 1.12, maxSize),
+		random,
+	);
 
 	for (let index = 0; index < solution.length; index++) {
 		const id = requireValue(solution[index], "Missing witness step.");
 		const item = requireValue(byId.get(id), "Unknown witness item.");
 		const size = Math.round(
-			Math.min(maxSize, Math.max(1, sizeBase * (0.91 + random() * 0.19))),
+			Math.min(maxSize, Math.max(1, sizeBase * (0.88 + random() * 0.24))),
 		);
-		const point = choosePlacement(
+		const pile = requireValue(piles[index % piles.length], "Missing pile.");
+		const pileMaxSize = Math.max(
+			1,
+			Math.floor(
+				(Math.min(
+					pile.bounds.maxX - pile.bounds.minX,
+					pile.bounds.maxY - pile.bounds.minY,
+				) /
+					2 -
+					9) /
+					Math.SQRT1_2,
+			),
+		);
+		item.size = Math.min(size, pileMaxSize);
+		const tilt = UPRIGHT_TYPES.has(item.typeId) ? 12 : 38;
+		item.angle = integer(random, -tilt, tilt);
+		const path = typeMap.get(item.typeId)?.variants[item.variant];
+		const rows = path ? SPRITE_MASKS[path] : undefined;
+		const point = choosePilePlacement(
 			random,
-			mode,
-			size,
-			index,
-			placed,
+			item,
+			rows,
+			pile,
 			parked,
-			overlapChance,
-			bounds,
+			silhouettes,
+			level.number,
 		);
 		item.x = point.x;
 		item.y = point.y;
-		item.size = size;
-		item.angle = integer(random, -35, 35);
+		pile.items.push(item);
+
 		item.layer = total - index;
 		// Every blocker was placed earlier in the witness and is visually above
 		// the blocked item. Therefore removing the witness can never deadlock,
 		// even though many other orders may temporarily fill the tray.
-		const path = typeMap.get(item.typeId)?.variants[item.variant];
-		const rows = path ? SPRITE_MASKS[path] : undefined;
+
 		const shape = rows?.length === 16 ? silhouette(item, rows) : undefined;
 		if (shape) silhouettes.set(item.id, shape);
 		item.blockedBy = placed
@@ -912,6 +1094,7 @@ function layOut(
 		placed.push(item);
 	}
 	level.items.sort((a, b) => a.layer - b.layer);
+	level.surfaces = surfacesForPiles(piles, bounds, random, level.height);
 }
 
 /**

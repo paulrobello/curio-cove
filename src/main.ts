@@ -267,7 +267,7 @@ $("app").innerHTML =
 <aside id="install-offer" class="install-offer" aria-label="Install Curio Cove" hidden><img class="install-art" src="${asset("icons/icon-192.png")}" alt=""><span class="cloud-invite-icon" hidden aria-hidden="true">${ico("cloud")}</span><div class="install-copy"><b>Take Curio Cove with you</b><small>Play from your home screen.</small></div><button id="offer-sign-in" type="button" class="install-action google-invite" aria-label="Sign in with Google for cloud saves" hidden><span class="google-g" aria-hidden="true"><svg viewBox="0 0 48 48" width="17" height="17"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.5 9.5 0 0 1-4.1 6.2v5.2h6.6c3.8-3.5 6.1-8.7 6.1-15.1z"/><path fill="#34A853" d="M24 44c5.4 0 9.9-1.8 13.5-4.4l-6.6-5.2c-1.8 1.2-4.1 1.9-6.9 1.9-5.2 0-9.6-3.5-11.2-8.2H6v5.4A20 20 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.8 28.1a11.8 11.8 0 0 1 0-8.2v-5.4H6a20 20 0 0 0 0 19l6.8-5.4z"/><path fill="#EA4335" d="M24 11.7c2.9 0 5.6 1 7.7 3l5.8-5.8A19.3 19.3 0 0 0 24 4 20 20 0 0 0 6 14.5l6.8 5.4c1.6-4.7 6-8.2 11.2-8.2z"/></svg></span> Sign in</button><button id="offer-install" type="button" class="install-action">${ico("download")} Install</button><button id="offer-dismiss" type="button" class="install-dismiss" aria-label="Dismiss install offer">${ico("x")}</button></aside>
 <div class="play-layout"><aside class="supply"><div class="room-heading"><div><div class="room-no"><span class="room-line"></span><span id="room-no"></span></div><h1 id="room-name"></h1></div><div class="progress-count" aria-label="Items sorted"><b id="sorted"></b><small> sorted</small></div></div><div class="progress-track" id="progress" role="progressbar" aria-label="Room progress"><i></i></div>
 <section class="orders" aria-label="Active baskets"><div class="section-label"><span>${ico("basket")} Baskets</span><small>Find these items</small></div><div id="baskets" class="baskets"></div></section><div class="desk-note"><span>${ico("hand")}</span><div><b>Pick up and sort</b><p>Tap an uncovered item. Matches go to a basket; extras wait in your tray. Drag to explore the room.</p></div></div></aside>
-<div class="workbench"><section class="stage" id="stage" aria-label="Illustrated search area"><div id="viewport" tabindex="0" role="group" aria-label="Search the room. Drag to explore, pinch to zoom. Use arrow keys to pan."><div id="world"><div id="pieces"></div></div></div><span id="notice" role="status" aria-live="polite" hidden></span><div id="win" hidden></div><span id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></span></section><div class="scene-controls" role="group" aria-label="Room navigation"><span id="pan-cue" class="pan-cue" aria-hidden="true">${ico("hand")} Drag to explore</span><div class="zoom-bar"><button id="out" title="Zoom out" aria-label="Zoom out">${ico("minus")}</button><button id="fit" title="Reset zoom and center" aria-label="Reset view">${ico("fit")}</button><button id="in" title="Zoom in" aria-label="Zoom in">${ico("plus")}</button></div></div>
+<div class="workbench"><section class="stage" id="stage" aria-label="Illustrated search area"><div id="viewport" tabindex="0" role="group" aria-label="Search the room. Drag to explore, pinch to zoom. Use arrow keys to pan."><div id="world"><div id="surfaces" aria-hidden="true"></div><div id="pieces"></div></div></div><span id="notice" role="status" aria-live="polite" hidden></span><div id="win" hidden></div><span id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></span></section><div class="scene-controls" role="group" aria-label="Room navigation"><span id="pan-cue" class="pan-cue" aria-hidden="true">${ico("hand")} Drag to explore</span><div class="zoom-bar"><button id="out" title="Zoom out" aria-label="Zoom out">${ico("minus")}</button><button id="fit" title="Reset zoom and center" aria-label="Reset view">${ico("fit")}</button><button id="in" title="Zoom in" aria-label="Zoom in">${ico("plus")}</button></div></div>
 <section class="holding" aria-label="Holding tray"><div class="section-label"><span>${ico("tray")} Holding tray</span><small id="holding-count"></small></div><div class="tray" id="tray"></div></section><nav class="tool-row" aria-label="Game tools"><button id="undo">${ico("undo")} Undo</button><button id="hint">${ico("hint")} Hint <small>${HINT_COST} ${ico("coin")}</small></button><button id="about" class="help-button" aria-label="How to play">?</button></nav></div></div></main><dialog id="sheet" aria-labelledby="sheet-title"><div class="sheet-shell"><div class="sheet-heading"><div><span class="overline">CURIO COVE</span><h2 id="sheet-title"></h2></div><button class="icon-button close-sheet" id="close" aria-label="Close dialog">${ico("x")}</button></div><div id="sheet-body"></div></div></dialog>`;
 
 function renderHeader() {
@@ -391,6 +391,7 @@ function makeTile(it: BoardItem) {
 	b.className = "piece";
 	b.dataset.item = it.id;
 	b.dataset.type = it.typeId;
+	b.dataset.piled = String(it.blockedBy.length > 0);
 	b.style.left = it.x + "px";
 	b.style.top = it.y + "px";
 	b.style.setProperty("--size", String(it.size) + "px");
@@ -440,6 +441,610 @@ function pieces() {
 		el.tabIndex = free ? 0 : -1;
 	}
 }
+// Decorative platform art is generated independently of the interactive pieces.
+// The optional geometry catalogue describes the ACTUAL usable top face after
+// cropping; native images never stretch, and a fitted illustration fills only
+// the material of a procedurally sized platform when its proportions differ.
+type PlatformArt = {
+	path: string;
+	width: number;
+	height: number;
+	top: [number, number][];
+	themes: string[];
+	kind?: "riser" | "box" | "tray" | "mat";
+};
+type VisualSurface = {
+	id: string;
+	x: number;
+	y: number;
+	width: number;
+	depth: number;
+	height: number;
+	type: "riser" | "box" | "tray" | "mat";
+	angle?: number;
+};
+const platformCatalog = Object.values(
+	import.meta.glob<PlatformArt[]>("./platform-art.json", {
+		eager: true,
+		import: "default",
+	}),
+)
+	.flat()
+	.filter(
+		(a) =>
+			a.top?.length === 4 &&
+			a.width > 0 &&
+			a.height > 0 &&
+			a.top.every((p) => p.every(Number.isFinite)),
+	);
+type Material = {
+	top: string;
+	light: string;
+	edge: string;
+	face: string;
+	dark: string;
+	kind: "wood" | "linen" | "enamel";
+};
+const materials: Record<string, Material[]> = {
+	classroom: [
+		{
+			top: "#e7c99b",
+			light: "#ffedc7",
+			edge: "#9b7246",
+			face: "#ba8c57",
+			dark: "#80552d",
+			kind: "wood",
+		},
+		{
+			top: "#c6e0d4",
+			light: "#f0f8dc",
+			edge: "#629786",
+			face: "#78b19e",
+			dark: "#437f6f",
+			kind: "enamel",
+		},
+	],
+	antique: [
+		{
+			top: "#c0a777",
+			light: "#e4c99a",
+			edge: "#796040",
+			face: "#927247",
+			dark: "#57402b",
+			kind: "wood",
+		},
+		{
+			top: "#9eae8c",
+			light: "#c6d4b0",
+			edge: "#665f45",
+			face: "#837f58",
+			dark: "#4c5039",
+			kind: "linen",
+		},
+	],
+	craft: [
+		{
+			top: "#efcbdc",
+			light: "#fbe6ed",
+			edge: "#ba819d",
+			face: "#cc93b1",
+			dark: "#925a7d",
+			kind: "enamel",
+		},
+		{
+			top: "#c5d7ec",
+			light: "#edf3ff",
+			edge: "#8d9fc8",
+			face: "#8daac9",
+			dark: "#697fa9",
+			kind: "enamel",
+		},
+	],
+	poolside: [
+		{
+			top: "#efe1ba",
+			light: "#ffefd5",
+			edge: "#b39365",
+			face: "#c69e69",
+			dark: "#8f6a45",
+			kind: "linen",
+		},
+		{
+			top: "#a8d9d6",
+			light: "#dcf6f0",
+			edge: "#589ea2",
+			face: "#6fb6b8",
+			dark: "#4e828c",
+			kind: "enamel",
+		},
+	],
+	bakery: [
+		{
+			top: "#ffe6c9",
+			light: "#fff8e4",
+			edge: "#ccab80",
+			face: "#d3ab84",
+			dark: "#a57b55",
+			kind: "wood",
+		},
+		{
+			top: "#f7d3ce",
+			light: "#fff1e9",
+			edge: "#c88e89",
+			face: "#db9a91",
+			dark: "#a76968",
+			kind: "enamel",
+		},
+	],
+	"toy-shop": [
+		{
+			top: "#e3cc9f",
+			light: "#fff0cc",
+			edge: "#ae8f5f",
+			face: "#c2a578",
+			dark: "#87683f",
+			kind: "wood",
+		},
+		{
+			top: "#a8d9ca",
+			light: "#e2f2d9",
+			edge: "#74a498",
+			face: "#82b8ac",
+			dark: "#578b7f",
+			kind: "enamel",
+		},
+	],
+	kitchen: [
+		{
+			top: "#ece3c2",
+			light: "#fff8e0",
+			edge: "#95926e",
+			face: "#b1b78c",
+			dark: "#777e52",
+			kind: "enamel",
+		},
+		{
+			top: "#d9b98d",
+			light: "#fee7bd",
+			edge: "#9e794b",
+			face: "#c29b61",
+			dark: "#85653f",
+			kind: "wood",
+		},
+	],
+	"garden-shop": [
+		{
+			top: "#e9cfac",
+			light: "#fff2d5",
+			edge: "#b89971",
+			face: "#bf9673",
+			dark: "#977451",
+			kind: "wood",
+		},
+		{
+			top: "#c5d8b0",
+			light: "#eaf0ca",
+			edge: "#8eaa84",
+			face: "#a3bc90",
+			dark: "#758f63",
+			kind: "enamel",
+		},
+	],
+	"lost-property": [
+		{
+			top: "#d8c4a4",
+			light: "#f6e7c3",
+			edge: "#a28558",
+			face: "#b59668",
+			dark: "#806441",
+			kind: "wood",
+		},
+		{
+			top: "#a8bab1",
+			light: "#d1dfcf",
+			edge: "#778d80",
+			face: "#849b8c",
+			dark: "#536c61",
+			kind: "linen",
+		},
+	],
+	holiday: [
+		{
+			top: "#e8d2af",
+			light: "#fff0c9",
+			edge: "#aa8861",
+			face: "#ba9367",
+			dark: "#895d3a",
+			kind: "wood",
+		},
+		{
+			top: "#c7d3b5",
+			light: "#edf0cf",
+			edge: "#829c7b",
+			face: "#98b092",
+			dark: "#546d56",
+			kind: "linen",
+		},
+	],
+	"music-studio": [
+		{
+			top: "#d6ccdf",
+			light: "#f5e9f6",
+			edge: "#9b8da9",
+			face: "#a499b3",
+			dark: "#756783",
+			kind: "linen",
+		},
+		{
+			top: "#dfb98c",
+			light: "#fce3b9",
+			edge: "#a78361",
+			face: "#b08a61",
+			dark: "#755636",
+			kind: "wood",
+		},
+	],
+};
+function platformGeometry(art: PlatformArt) {
+	const points = art.top.map(([u, v]) => ({
+		x: u * art.width,
+		y: v * art.height,
+	}));
+	const x = points.reduce((n, p) => n + p.x, 0) / points.length;
+	const y = points.reduce((n, p) => n + p.y, 0) / points.length;
+	const width =
+		Math.max(...points.map((p) => p.x)) - Math.min(...points.map((p) => p.x));
+	const depth =
+		Math.max(...points.map((p) => p.y)) - Math.min(...points.map((p) => p.y));
+	const edges = points.map((a, i) => {
+		const b = points[(i + 1) % points.length],
+			dx = b.x - a.x,
+			dy = b.y - a.y,
+			len = Math.hypot(dx, dy);
+		const nx = -dy / Math.max(1, len),
+			ny = dx / Math.max(1, len);
+		return {
+			nx,
+			ny,
+			d: Math.max(1, Math.abs((x - a.x) * nx + (y - a.y) * ny)),
+		};
+	});
+	return { x, y, width, depth, edges };
+}
+function choosePlatformArt(
+	s: VisualSurface,
+	used: Map<string, number>,
+): PlatformArt[] {
+	const matching = platformCatalog.filter((a) => a.themes?.includes(theme.id));
+	return matching.slice().sort((a, b) => {
+		const score = (art: PlatformArt) => {
+			const g = platformGeometry(art);
+			const themeBonus =
+				theme.id === "antique" && art.path.includes("/surfaces/") ? -0.23 : 0;
+			return (
+				Math.abs(Math.log(g.width / g.depth / (s.width / s.depth))) +
+				(art.kind && art.kind !== s.type ? 0.37 : 0) +
+				themeBonus +
+				(used.get(art.path) || 0) * 0.25
+			);
+		};
+		return score(a) - score(b) || a.path.localeCompare(b.path);
+	});
+}
+function contactFootprint(s: VisualSurface): VisualSurface {
+	const assigned = level.items.filter(
+		(it) =>
+			Math.abs(it.x - s.x) <= s.width / 2 &&
+			Math.abs(it.y - s.y) <= s.depth / 2,
+	);
+	// Rounded, tapered silhouettes may naturally hang over a tray rim; their
+	// full hit rectangles are much larger than the area touching the surface.
+	const width = Math.min(
+		s.width,
+		Math.max(
+			s.width * 0.72,
+			...assigned.map((it) => Math.abs(it.x - s.x) * 2 + it.size * 0.68 + 14),
+		),
+	);
+	const depth = Math.min(
+		s.depth,
+		Math.max(
+			s.depth * 0.68,
+			...assigned.map((it) => Math.abs(it.y - s.y) * 2 + it.size * 0.62 + 14),
+		),
+	);
+	return { ...s, width, depth };
+}
+function noNeighborTopOverlap(
+	s: VisualSurface,
+	topLeft: number,
+	topY: number,
+	topW: number,
+	topD: number,
+) {
+	return !(level.surfaces || []).some((other) => {
+		if (other.id === s.id) return false;
+		const iw =
+			Math.min(topLeft + topW, other.x + other.width / 2) -
+			Math.max(topLeft, other.x - other.width / 2);
+		const ih =
+			Math.min(topY + topD, other.y + other.depth / 2) -
+			Math.max(topY, other.y - other.depth / 2);
+		return iw > 8 && ih > 8;
+	});
+}
+function fittedPlatform(
+	s: VisualSurface,
+	art: PlatformArt,
+): HTMLImageElement | null {
+	const g = platformGeometry(art),
+		contact = contactFootprint(s);
+	const ratio = Math.max(
+		...g.edges.map(
+			(e) =>
+				((Math.abs(e.nx) * contact.width) / 2 +
+					(Math.abs(e.ny) * contact.depth) / 2) /
+				e.d,
+		),
+	);
+	if (
+		!Number.isFinite(ratio) ||
+		ratio <= 0 ||
+		g.width * ratio > s.width * 1.4 ||
+		g.depth * ratio > s.depth * 1.4
+	)
+		return null;
+	const w = art.width * ratio,
+		h = art.height * ratio,
+		left = s.x - g.x * ratio,
+		top = s.y - g.y * ratio;
+	const topX = s.x - (g.width * ratio) / 2,
+		topY = s.y - (g.depth * ratio) / 2;
+	if (!noNeighborTopOverlap(s, topX, topY, g.width * ratio, g.depth * ratio))
+		return null;
+	if (
+		left < -16 ||
+		top < -16 ||
+		left + w > level.width + 16 ||
+		top + h > level.height + 40
+	)
+		return null;
+	if (h > s.depth + Math.max(90, s.height * 2.1)) return null;
+	const im = new Image();
+	im.src = asset(art.path);
+	im.className = "surface-artwork";
+	im.alt = "";
+	im.draggable = false;
+	im.style.cssText = `left:${left}px;top:${top}px;width:${w}px;height:${h}px;`;
+	return im;
+}
+function slicedPlatform(
+	s: VisualSurface,
+	art: PlatformArt,
+	i: number,
+): SVGSVGElement | null {
+	// Empty wooden/painted display pieces can be shortened like nine-slice
+	// artwork. Keep both original corner/side/front ends at uniform native
+	// scale; remove only an unoccupied middle strip. No stretched text, art,
+	// handles, or collectible imagery. Rounded wicker/drawers stay uncut.
+	if (/(?:dresser|wicker-tray)\.webp$/.test(art.path)) return null;
+	const g = platformGeometry(art),
+		contact = contactFootprint(s);
+	const ratio = (contact.depth + 4) / g.depth;
+	const pts = art.top.map(([u, v]) => ({
+		x: u * art.width * ratio,
+		y: v * art.height * ratio,
+	}));
+	const fullTopW = g.width * ratio,
+		fullTopD = g.depth * ratio;
+	const flatTopW = Math.min(
+		Math.abs(pts[1].x - pts[0].x),
+		Math.abs(pts[2].x - pts[3].x),
+	);
+	const skewAllowance = Math.max(0, fullTopW - flatTopW);
+	const targetW = Math.min(
+		s.width + 12,
+		Math.max(s.width * 0.82, contact.width + skewAllowance + 3),
+	);
+	const cut = fullTopW - targetW;
+	if (cut < 3 || cut / fullTopW > 0.69 || targetW < contact.width) return null;
+	const nativeW = art.width * ratio,
+		nativeH = art.height * ratio,
+		center = g.x * ratio;
+	const seam = center - cut / 2,
+		w = nativeW - cut,
+		h = nativeH,
+		left = s.x - seam,
+		top = s.y - g.y * ratio;
+	if (!Number.isFinite(w) || w <= 0 || seam < 20 || seam > w - 20) return null;
+	if (
+		left < -16 ||
+		top < -16 ||
+		left + w > level.width + 16 ||
+		top + h > level.height + 40
+	)
+		return null;
+	if (
+		!noNeighborTopOverlap(
+			s,
+			s.x - targetW / 2,
+			s.y - fullTopD / 2,
+			targetW,
+			fullTopD,
+		)
+	)
+		return null;
+	if (h > s.depth + Math.max(96, s.height * 2.1)) return null;
+	const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+	svg.setAttribute("class", "surface-artwork surface-sliced");
+	svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+	svg.style.cssText = `left:${left}px;top:${top}px;width:${w}px;height:${h}px;`;
+	const uid = `slicedPile${i}`,
+		href = esc(asset(art.path));
+	svg.innerHTML = `<defs><clipPath id="${uid}l"><rect width="${seam + 0.45}" height="${h}"/></clipPath><clipPath id="${uid}r"><rect x="${seam}" width="${w - seam}" height="${h}"/></clipPath></defs><image href="${href}" width="${nativeW}" height="${nativeH}" clip-path="url(#${uid}l)"/><image href="${href}" x="-${cut}" width="${nativeW}" height="${nativeH}" clip-path="url(#${uid}r)"/>`;
+	return svg;
+}
+function drawnPlatform(
+	s: VisualSurface,
+	i: number,
+	m: Material,
+	art: PlatformArt | null,
+): SVGSVGElement {
+	const w = s.width,
+		d = s.depth,
+		h = Math.max(s.type === "mat" ? 4 : 10, s.height),
+		slant = Math.min(15, w * 0.035, d * 0.065),
+		rim = Math.min(5, h * 0.14);
+	// Rounded shallow 3/4 projection. The top is almost rectangular so the
+	// engine's physical sprite footprints sit on it; both visible sides carry
+	// their own shading rather than a flat card or a uniform drop shadow.
+	const topFace = `${slant},0 ${w},0 ${w - slant},${d} 0,${d}`;
+	const front = `0,${d} ${w - slant},${d} ${w - slant},${d + h} 0,${d + h}`;
+	const side = `${w},0 ${w - slant},${d} ${w - slant},${d + h} ${w},${h}`;
+	const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+	svg.setAttribute("viewBox", `0 0 ${w} ${d + h}`);
+	svg.setAttribute("width", String(w));
+	svg.setAttribute("height", String(d + h));
+	svg.setAttribute("class", "surface-drawn");
+	svg.style.cssText = `left:${s.x - w / 2}px;top:${s.y - d / 2}px;width:${w}px;height:${d + h}px;`;
+	const uid = `pile${i}`;
+	const weave =
+		m.kind === "linen"
+			? '<path d="M0 0V12M6 0V12M0 2H12M0 8H12" stroke="#fff" stroke-opacity=".14" stroke-width=".8"/><path d="M3 0V12M9 0V12" stroke="#47372a" stroke-opacity=".09" stroke-width=".8"/>'
+			: m.kind === "wood"
+				? '<path d="M-18 5Q14 0 49 4T110 7M-10 15Q20 20 58 15T115 16M-8 27Q21 22 56 26T111 27" fill="none" stroke="#634927" stroke-width=".8" stroke-opacity=".15"/><path d="M-3 9Q37 7 80 9M-2 21Q33 22 96 20" stroke="#fff9da" stroke-opacity=".26" fill="none" stroke-width="1.2"/>'
+				: '<path d="M0 11H12M6 0V12" stroke="#fff" stroke-opacity=".08" stroke-width=".65"/>';
+	let texture = "";
+	if (art) {
+		const g = platformGeometry(art),
+			hw = g.width * 0.24,
+			hd = g.depth * 0.24;
+		const factor = Math.min(
+			1,
+			...g.edges.map((e) => e.d / (Math.abs(e.nx) * hw + Math.abs(e.ny) * hd)),
+		);
+		const cw = hw * 2 * factor,
+			ch = hd * 2 * factor;
+		if (cw >= 8 && ch >= 8)
+			texture = `<pattern id="${uid}art" patternUnits="userSpaceOnUse" width="${w}" height="${d}" viewBox="${g.x - cw / 2} ${g.y - ch / 2} ${cw} ${ch}" preserveAspectRatio="xMidYMid slice"><image href="${esc(asset(art.path))}" width="${art.width}" height="${art.height}"/></pattern>`;
+	}
+	const rimPath = `M${slant + 7} 6 L${w - 8} 6 L${w - slant - 6} ${d - 6} L8 ${d - 6} Z`;
+	svg.innerHTML = `<defs>
+		<linearGradient id="${uid}top" x1="0.06" y1="0" x2=".92" y2="1"><stop stop-color="${m.light}"/><stop offset="1" stop-color="${m.top}"/></linearGradient>
+		<linearGradient id="${uid}front" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${m.face}"/><stop offset=".18" stop-color="${m.face}"/><stop offset="1" stop-color="${m.dark}"/></linearGradient>
+		<linearGradient id="${uid}side" x1="0" y1="0" x2="1" y2=".4"><stop stop-color="${m.face}"/><stop offset="1" stop-color="${m.edge}"/></linearGradient>
+		<pattern id="${uid}grain" patternUnits="userSpaceOnUse" width="${m.kind === "wood" ? 105 : 12}" height="${m.kind === "wood" ? 32 : 12}">${weave}</pattern>
+		${texture}
+	</defs>
+	<polygon points="${side}" fill="url(#${uid}side)" stroke="${m.dark}" stroke-opacity=".8" stroke-width="1.3" stroke-linejoin="round"/>
+	<polygon points="${front}" fill="url(#${uid}front)" stroke="${m.dark}" stroke-opacity=".8" stroke-width="1.3" stroke-linejoin="round"/>
+	<polygon points="${topFace}" fill="url(#${uid}top)" stroke="${m.edge}" stroke-opacity=".88" stroke-width="1.7" stroke-linejoin="round"/>
+	${texture ? `<polygon points="${topFace}" fill="url(#${uid}art)" opacity=".87"/>` : `<polygon points="${topFace}" fill="url(#${uid}grain)"/>`}
+	<path d="M${slant + 2} 1.5H${w - 3} M1.5 ${d - 1} H${w - slant - 2}" fill="none" stroke="${m.light}" stroke-width="${Math.max(1.4, rim * 0.7)}" stroke-opacity=".83" stroke-linecap="round"/>
+	<path d="M2 ${d + Math.min(h * 0.23, 8)} H${w - slant - 2}" stroke="${m.edge}" stroke-opacity=".55" stroke-width="1.3"/>
+	${s.type === "tray" || s.type === "mat" ? `<path d="${rimPath}" fill="none" stroke="${m.edge}" stroke-opacity=".36" stroke-width="${Math.max(1.5, rim * 0.65)}" stroke-linejoin="round"/>` : ""}
+	${s.type === "box" && d > 80 && h > 25 ? `<path d="M${w * 0.42} ${d + h * 0.32}h${w * 0.1}l-1 ${h * 0.22}h-${w * 0.1 - 2}z" fill="${m.dark}" opacity=".5"/><path d="M${w * 0.432} ${d + h * 0.35}h${w * 0.076}" stroke="${m.light}" stroke-opacity=".65" stroke-width="1.3" stroke-linecap="round"/>` : ""}
+	`;
+	return svg;
+}
+function renderSurfaces() {
+	const host = $("surfaces");
+	host.replaceChildren();
+	// Old saved boards remain exactly unchanged, and the surface placements use
+	// only immutable engine level geometry, never what's currently left to sort.
+	const surfaces = (
+		(level as typeof level & { surfaces?: VisualSurface[] }).surfaces || []
+	)
+		.slice()
+		.sort(
+			(a, b) => a.y + a.depth / 2 + a.height - (b.y + b.depth / 2 + b.height),
+		);
+	const palette = materials[theme.id] || materials.classroom;
+	const used = new Map<string, number>(),
+		occupied: { x: number; y: number; w: number; h: number }[] = [];
+	const bounds = (visual: SVGSVGElement | HTMLImageElement) => ({
+		x: parseFloat(visual.style.left),
+		y: parseFloat(visual.style.top),
+		w: parseFloat(visual.style.width),
+		h: parseFloat(visual.style.height),
+	});
+	function free(s: VisualSurface, visual: SVGSVGElement | HTMLImageElement) {
+		const r = bounds(visual),
+			pad = 8;
+		// Transparent source padding may touch. The visible front/side faces
+		// should not intersect a neighbor's actual usable top or other props.
+		if (
+			!noNeighborTopOverlap(
+				s,
+				r.x + pad,
+				r.y + pad,
+				r.w - pad * 2,
+				r.h - pad * 2,
+			)
+		)
+			return false;
+		return !occupied.some(
+			(b) =>
+				Math.min(r.x + r.w, b.x + b.w) - Math.max(r.x, b.x) > 18 &&
+				Math.min(r.y + r.h, b.y + b.h) - Math.max(r.y, b.y) > 18,
+		);
+	}
+	surfaces.forEach((s, i) => {
+		if (
+			![s.x, s.y, s.width, s.depth, s.height].every(Number.isFinite) ||
+			s.width <= 0 ||
+			s.depth <= 0
+		)
+			return;
+		const candidates = choosePlatformArt(s, used);
+		let shape: HTMLImageElement | SVGSVGElement | null = null,
+			mode = "geometry",
+			selected: PlatformArt | null = null;
+		// Keep mats genuinely low; every other pile tries its full native art
+		// followed by an undistorted horizontal center slice of empty furniture.
+		if (s.type !== "mat") {
+			for (const candidate of candidates) {
+				const result = fittedPlatform(s, candidate);
+				if (result && free(s, result)) {
+					shape = result;
+					selected = candidate;
+					mode = "raster";
+					break;
+				}
+			}
+			if (!shape)
+				for (const candidate of candidates) {
+					const result = slicedPlatform(s, candidate, i);
+					if (result && free(s, result)) {
+						shape = result;
+						selected = candidate;
+						mode = "raster-sliced";
+						break;
+					}
+				}
+		}
+		const art =
+			selected ||
+			(s.type === "mat"
+				? candidates.find((a) => /linen|cloth|felt/.test(a.path))
+				: undefined) ||
+			candidates[0] ||
+			null;
+		if (art) used.set(art.path, (used.get(art.path) || 0) + 1);
+		const group = document.createElement("div");
+		group.className = "pile-surface";
+		group.dataset.surface = s.id;
+		group.dataset.kind = s.type;
+		group.dataset.renderer = mode;
+		group.setAttribute("aria-hidden", "true");
+		const visual =
+			shape || drawnPlatform(s, i, palette[i % palette.length], art);
+		occupied.push(bounds(visual));
+		group.append(visual);
+		host.append(group);
+	});
+}
+
 function resetBoard() {
 	itemMap = new Map(level.items.map((i) => [i.id, i]));
 	cats = new Map(theme.items.map((i) => [i.typeId, i]));
@@ -453,6 +1058,7 @@ function resetBoard() {
 	);
 	$("world").style.backgroundImage = `url("${asset(theme.background)}")`;
 	$("world").style.backgroundColor = theme.palette.scene;
+	renderSurfaces();
 	cameraMode = "default";
 	zoom = 0;
 	updateViewport(true);

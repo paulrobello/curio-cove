@@ -19,7 +19,7 @@
 
 ## Screenshots
 
-<img src="docs/gameplay.webp" width="360" alt="Actual mobile Sunny Classroom puzzle with quota baskets, holding tray and zoom controls">
+<img src="docs/gameplay.webp" width="340" alt="Actual mobile Sunny Classroom puzzle with stacked objects on raised surfaces and mats"> <img src="docs/gameplay-depth.webp" width="340" alt="Antique Shop in full-room Fit view with layered piles on trays and a display riser">
 
 ## How to play
 
@@ -32,7 +32,7 @@ Tap a visible item to sort it into a matching basket. Each basket has a quota; f
 
 ## Features
 
-- Deterministic, modular puzzle generation, independently illustrated objects, rotating quota baskets, and overlapping layers.
+- Deterministic, modular puzzle generation, independently illustrated objects, rotating quota baskets, and layered 2.5D piles on raised surfaces.
 - Eleven modular illustrated worlds and 256 distinct collectible sprites, including classrooms, antique shops, craft studios, poolside picnics, bakeries, toy workshops, kitchens, flower shops, lost property, holiday workshops and music studios.
 - Relaxed, high-contrast mobile controls, light, dark and automatic appearance, and independent sound/music controls.
 - Installable PWA with a first-play installation offer, an install option in Settings, and offline play after the initial load.
@@ -66,6 +66,7 @@ The development server runs on loopback. Production hosting builds the static si
 - [Coast world asset packs](docs/ASSETS-COAST.md)
 - [Bright expansion packs](docs/ASSETS-EXPANSION-BRIGHT.md)
 - [Coast expansion packs](docs/ASSETS-EXPANSION-COAST.md)
+- [Bright raised-surface art](docs/ASSETS-DEPTH-BRIGHT.md) and [coastal raised-surface art](docs/ASSETS-DEPTH-COAST.md)
 - [Cloud save design](docs/CLOUD.md)
 - [Audio](docs/AUDIO.md)
 - [Launch kit](docs/LAUNCH-KIT.md)

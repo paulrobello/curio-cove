@@ -162,3 +162,111 @@ describe("bounded exact local save", () => {
 		expect(storage.getItem(RECOVERY_KEY)).toBe("broken");
 	});
 });
+
+export function withSurfaces(save = fixture()): SaveData {
+	Object.assign(save.level, {
+		surfaces: [
+			{
+				id: "s1",
+				x: 220,
+				y: 300,
+				width: 180,
+				depth: 100,
+				height: 25,
+				type: "tray",
+			},
+			{
+				id: "s2",
+				x: 620,
+				y: 720,
+				width: 180,
+				depth: 160,
+				height: 0,
+				type: "mat",
+				angle: 0,
+			},
+		],
+	});
+	return save;
+}
+
+test("legacy missing surfaces and richer room metadata preserve exact mid-board save", () => {
+	const legacy = fixture(3);
+	delete (legacy.level as unknown as Record<string, unknown>).surfaces;
+	expect(isSaveData(legacy)).toBe(true);
+	const decorated = withSurfaces(fixture(3));
+	const first = decorated.level.solution[0];
+	if (!first) throw new Error("Missing solved item");
+	decorated.state = tapItem(decorated.level, decorated.state, first).state;
+	decorated.coins = decorated.state.coins;
+	const storage = memoryStorage();
+	const store = createLocalStore(storage, () => true);
+	expect(store.save(legacy)).toBe(true);
+	expect(store.replace(decorated)).toBe(true);
+	expect(store.load()).toEqual(decorated);
+	expect(JSON.parse(storage.getItem(RECOVERY_KEY) ?? "null")).toEqual(legacy);
+	expect(
+		isSaveData({
+			...decorated,
+			state: undo(decorated.state),
+			coins: undo(decorated.state).coins,
+		}),
+	).toBe(true);
+});
+
+test("reject malformed or unsafe surface metadata while permitting unchanged old saves", () => {
+	const valid = withSurfaces();
+	expect(isSaveData(valid)).toBe(true);
+	const candidates: unknown[] = [
+		null,
+		{},
+		undefined,
+		"tray",
+		Array.from({ length: 15 }, (_, i) => ({
+			id: `s${i}`,
+			x: 220,
+			y: 300,
+			width: 180,
+			depth: 100,
+			height: 25,
+			type: "tray",
+		})),
+	];
+	const good = {
+		id: "s1",
+		x: 220,
+		y: 300,
+		width: 180,
+		depth: 100,
+		height: 25,
+		type: "tray",
+	};
+	for (const changed of [
+		{ id: "<script>" },
+		{ x: NaN },
+		{ x: Infinity },
+		{ x: 2 },
+		{ x: 10.5 },
+		{ y: 1420 },
+		{ x: 950 },
+		{ width: 0 },
+		{ width: -1 },
+		{ width: 961 },
+		{ depth: -4 },
+		{ height: -1 },
+		{ height: 1300 },
+		{ angle: 30 },
+		{ angle: NaN },
+		{ angle: undefined },
+		{ angle: "0" },
+		{ type: "untrusted" },
+		{ html: "<img>" },
+	])
+		candidates.push([{ ...good, ...changed }]);
+	candidates.push([good, good]);
+	for (const surfaces of candidates) {
+		const bad = fixture();
+		Object.assign(bad.level, { surfaces });
+		expect(isSaveData(bad)).toBe(false);
+	}
+});

@@ -1589,3 +1589,48 @@ dialog::backdrop {
 	background-size: cover;
 	background-position: center;
 }
+
+/* Decorative fixed-camera surfaces sit behind every real puzzle item. Their
+   shadow, faces and artwork move with the world, never intercepting taps. */
+#surfaces,
+#pieces {
+	position: absolute;
+	inset: 0;
+}
+#surfaces {
+	z-index: 1;
+	pointer-events: none;
+	user-select: none;
+	overflow: visible;
+}
+#pieces {
+	z-index: 2;
+}
+.pile-surface {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+.surface-drawn,
+.surface-artwork {
+	display: block;
+	position: absolute;
+	pointer-events: none;
+	-webkit-user-drag: none;
+	overflow: visible;
+}
+.surface-drawn {
+	filter: drop-shadow(0 10px 7px #38281748);
+}
+.surface-artwork {
+	filter: drop-shadow(0 5px 4px #35251d30);
+}
+.piece img {
+	filter: drop-shadow(1px 5px 3px #35251d73);
+}
+.piece[data-piled="true"] img {
+	filter: drop-shadow(1px 3px 2px #3022198f);
+}
+.piece[data-exposed="false"] img {
+	filter: brightness(0.95) saturate(0.94) drop-shadow(1px 3px 2px #35251d83);
+}
