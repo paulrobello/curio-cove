@@ -1,0 +1,65 @@
+# Curio Cove
+
+**Find treasures. Fill the baskets. Clear a cozy room, at your own pace.** Curio Cove is a colorful, mobile-first hidden-object and sorting puzzle game with endlessly varied illustrated rooms.
+
+**[Play Curio Cove](https://curio.pardev.net/)**
+
+[![CI and Pages](https://github.com/paulrobello/curio-cove/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/paulrobello/curio-cove/actions/workflows/pages.yml)
+[![Play online](https://img.shields.io/badge/play-curio.pardev.net-07665d)](https://curio.pardev.net/)
+![Platform](https://img.shields.io/badge/platform-iOS%20%7C%20Android%20%7C%20Desktop-blue)
+![Built with TypeScript, Vite and Bun](https://img.shields.io/badge/built%20with-TypeScript%20%7C%20Vite%20%7C%20Bun-orange)
+![PWA](https://img.shields.io/badge/PWA-offline%20ready-5A0FC8)
+[![License MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+[![Curio Cove](public/og.webp)](https://curio.pardev.net/)
+
+[How to play](#how-to-play) · [Features](#features) · [Saving progress](#saving-progress) · [Development](#development) · [Documentation](#documentation)
+
+[!["Buy Me A Coffee"](https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png)](https://buymeacoffee.com/probello3)
+
+## How to play
+
+Tap a visible item to sort it into a matching basket. Each basket has a quota; fill it and a new basket appears. Items without an active basket go in the holding tray, which has five slots. When the correct basket opens, matching held items are sorted automatically. Clear the room to earn coins and continue.
+
+- Pan the room and pinch to zoom or use the zoom buttons.
+- Every generated room has a verified solution using the original five slots, without spending coins.
+- If you get stuck, use free undo or restart. Optional hints and extra holding slots cost in-game coins, earned by completing rooms.
+- No timers, ads, mandatory tutorials, energy bars or cutscenes. Take as long as you like.
+
+## Features
+
+- Deterministic, modular puzzle generation, independently illustrated objects, rotating quota baskets, and overlapping layers.
+- A collection of themed rooms, including bright classrooms, antique shops, craft studios, poolside picnics and cozy bakeries.
+- Relaxed, high-contrast mobile controls, light, dark and automatic appearance, and independent sound/music controls.
+- Installable PWA with offline play after the initial load.
+- Local-first progress with optional Google social sign-in when cloud saves are configured. No login is required to play.
+
+## Saving progress
+
+Curio Cove saves the current room and exact puzzle state on the device. Cloud sync is optional and uses the shared [PAR Game Saves library](https://github.com/paulrobello/par-game-saves). A signed-in player can sync their own progress between supported devices; when two copies diverge, choose which one to keep. Cloud saves are private to the player's account.
+
+## Development
+
+Requires [Bun](https://bun.sh/) and Git.
+
+```sh
+bun install --frozen-lockfile
+make dev
+make checkall-ci
+```
+
+The development server runs on loopback. Production hosting builds the static site for GitHub Pages; configure only the public game-save origin/database in the build environment (see `.env.example`). Never put OAuth secrets or administrative credentials in the client repository.
+
+## Documentation
+
+- [Game design](docs/DESIGN.md)
+- [Implementation contract](docs/CONTRACT.md)
+- [Bright world asset packs](docs/ASSETS-BRIGHT.md)
+- [Coast world asset packs](docs/ASSETS-COAST.md)
+- [Cloud save design](docs/CLOUD.md)
+- [Audio](docs/AUDIO.md)
+- [Launch kit](docs/LAUNCH-KIT.md)
+
+## License
+
+MIT. See [LICENSE](LICENSE). Runtime game art and audio are original generated assets; their provenance is documented with the respective asset notes.

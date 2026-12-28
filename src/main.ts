@@ -1,0 +1,1036 @@
+import "./style.css";
+import { hasPwaUpdate, applyPwaUpdate } from "./pwa.ts";
+import type {
+	Appearance,
+	BoardItem,
+	MoveResult,
+	Preferences,
+	SaveData,
+} from "./contracts";
+import {
+	generateLevel,
+	initialState,
+	tapItem,
+	isExposed,
+	buyHint,
+	buyOverflow,
+	undo,
+	completionReward,
+	HINT_COST,
+	OVERFLOW_COST,
+	MAX_CAPACITY,
+} from "./engine";
+import { themes } from "./themes";
+import {
+	loadSave,
+	saveProgress,
+	canWriteLocal,
+	startSaveSession,
+	localSaveStatus,
+	reloadLocal,
+} from "./local-save";
+import { createCloud } from "./cloud";
+import { playSfx, startMusic, setAudioPreferences } from "./audio";
+
+const glyphs: Record<string, string> = {
+	menu: '<path d="M4 7h16M4 17h16M8 4v6m8 4v6"/>',
+	coin: '<circle cx="12" cy="12" r="9"/><path d="m12 6 1.5 4.1L17 12l-3.5 1.9L12 18l-1.5-4.1L7 12l3.5-1.9z"/>',
+	hint: '<path d="M8.5 14.8c-.5-1.8-3.4-3-3.4-6a6.9 6.9 0 1 1 13.8 0c0 3-2.9 4.2-3.4 6zM9 18h6m-5 3h4"/>',
+	undo: '<path d="M8 4 3 9l5 5M3 9h10a7 7 0 0 1 0 14" transform="translate(1 -2)"/>',
+	plus: '<path d="M12 5v14M5 12h14"/>',
+	minus: '<path d="M5 12h14"/>',
+	fit: '<path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><circle cx="12" cy="12" r="2"/>',
+	basket:
+		'<path d="m3 10 2.4 9h13.2L21 10zM7 10l4.2-6m5.8 6-4.2-6M9 13v3m6-3v3"/>',
+	tray: '<path d="M3 15.5 6 6h12l3 9.5V19H3zM3 15h5l2 2h4l2-2h5"/>',
+	check: '<path d="m5 12 4 4L19 6"/>',
+	next: '<path d="m8 4 8 8-8 8"/>',
+	x: '<path d="m6 6 12 12M6 18 18 6"/>',
+	shuffle:
+		'<path d="M3 6h4c5 0 5 12 10 12h4m-4-4 4 4-4 4M3 18h3c2 0 3-2 4-4m4-5c1-2 2-3 4-3h3m-4-4 4 4-4 4"/>',
+	restart: '<path d="M4 8a8 8 0 1 1-1 7m1-7V3m0 5h5"/>',
+	sun: '<circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/>',
+	cloud:
+		'<path d="M6 18a5 5 0 1 1 1-9.9 6 6 0 0 1 11.3-.4A5.2 5.2 0 0 1 18 18z"/>',
+	hand: '<path d="M8 14V7a1.5 1.5 0 0 1 3 0v4-6a1.5 1.5 0 0 1 3 0v6-4a1.5 1.5 0 0 1 3 0v6-2a1.5 1.5 0 0 1 3 0v4c0 4-2 6-6 6h-1c-2 0-4-1-5-3l-4-5a1.6 1.6 0 0 1 2.3-2z"/>',
+	flag: '<path d="M4 21V3m0 1c5-4 11 4 16 0v9c-5 4-11-4-16 0"/>',
+	music:
+		'<path d="M9 17V5l11-2v12M9 8l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="17" cy="16" rx="3" ry="2.5"/>',
+};
+const ico = (id: string) =>
+	`<svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${glyphs[id] || ""}</svg>`;
+const emblem =
+	'<svg class="emblem" viewBox="0 0 64 60" aria-hidden="true"><path fill="#ffdd8a" stroke="#173e3b" stroke-width="2.3" d="M17 27 23 10l12 5-4 18z"/><path fill="#f28e79" stroke="#173e3b" stroke-width="2.3" d="m29 32 4-15 12-7 5 11-11 14z"/><path fill="#9ad6c1" stroke="#173e3b" stroke-width="2.3" d="m7 27 22 8 27-7-5 20-23 7L11 47z"/><path fill="#fff0be" stroke="#173e3b" stroke-width="2.3" d="m4 25 22 6 4 7-22-6zm25 7 29-8 2 8-28 8z"/><path d="m30 40-1 13M12 40l11 3m16-1 9-3M13 8l2 6M4 17l5 2M48 3l-3 4" fill="none" stroke="#173e3b" stroke-width="2.4" stroke-linecap="round"/></svg>';
+const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
+	document.getElementById(id) as T;
+const esc = (s: string) =>
+	s.replace(
+		/[&<>"']/g,
+		(c) =>
+			({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+				c
+			]!,
+	);
+const asset = (s: string) =>
+	new URL(
+		import.meta.env.BASE_URL + s.replace(/^\.\//, "").replace(/^\//, ""),
+		document.baseURI,
+	).href;
+
+const basePrefs: Preferences = {
+	appearance: "auto",
+	musicVolume: 0.32,
+	sfxVolume: 0.72,
+};
+function compatible(s: SaveData) {
+	const t = themes.find((t) => t.id === s.themeId);
+	if (!t) return false;
+	const byType = new Map(t.items.map((k) => [k.typeId, k]));
+	return (
+		s.level.items.every((it) => {
+			const cat = byType.get(it.typeId);
+			return cat && it.variant >= 0 && it.variant < cat.variants.length;
+		}) && s.level.quotas.every((q) => byType.has(q.typeId))
+	);
+}
+let saved = loadSave();
+const unavailablePack = !!saved && !compatible(saved);
+if (unavailablePack) saved = null;
+let prefs = { ...(saved?.preferences || basePrefs) },
+	number = saved?.levelNumber || 1;
+let theme = themes.find((t) => t.id === saved?.themeId) || themes[0];
+let level = saved?.level || generateLevel(theme, number),
+	state = saved?.state || initialState(level, 30);
+let itemMap = new Map(level.items.map((i) => [i.id, i])),
+	cats = new Map(theme.items.map((i) => [i.typeId, i]));
+let panel:
+	| "settings"
+	| "restart"
+	| "space"
+	| "help"
+	| "backup"
+	| "conflict"
+	| null = null;
+let backupChoice: {
+	time: number;
+	index: number;
+	level: number;
+	count: number;
+} | null = null;
+let cloud: ReturnType<typeof createCloud> = null,
+	noticeTimer = 0,
+	hintTimer = 0;
+let cloudSyncTimer = 0,
+	initialized = false,
+	writable = false;
+let zoom = 1,
+	left = 0,
+	top = 0,
+	fitScale = 1,
+	scale = 1;
+let tileNodes = new Map<string, HTMLButtonElement>(),
+	lastFocus: HTMLElement | null = null;
+const image = (type: string, variant: number) => {
+	const c = cats.get(type);
+	return c
+		? asset(c.variants[variant % c.variants.length] || c.variants[0])
+		: "";
+};
+const encodeName = (type: string) => esc(cats.get(type)?.label || type);
+const current = (): SaveData => ({
+	version: 1,
+	levelNumber: number,
+	themeId: theme.id,
+	coins: state.coins,
+	state,
+	level,
+	preferences: prefs,
+});
+function save() {
+	if (!initialized || !canWriteLocal() || unavailablePack) return;
+	try {
+		if (!saveProgress(current()))
+			notify(
+				"This room is available for this session only. Browser storage is unavailable.",
+			);
+	} catch {
+		notify("This browser couldn’t save your progress. Keep this tab open.");
+	}
+	if (cloud?.connected && !cloud.pending) {
+		clearTimeout(cloudSyncTimer);
+		cloudSyncTimer = window.setTimeout(
+			() =>
+				void cloud
+					?.sync()
+					.catch(() =>
+						notify("Cloud sync paused. Your room stays on this device."),
+					),
+			1600,
+		);
+	}
+}
+function notify(message: string) {
+	const box = $("notice");
+	box.textContent = message;
+	box.hidden = false;
+	clearTimeout(noticeTimer);
+	noticeTimer = window.setTimeout(() => (box.hidden = true), 3600);
+}
+function readOnly() {
+	if (unavailablePack) {
+		notify(
+			"Your saved room needs a different game update. Your progress hasn’t been changed.",
+		);
+		return true;
+	}
+	if (canWriteLocal()) return false;
+	notify(
+		localSaveStatus() === "readonly"
+			? "This room is open in another tab. Close it there to play here."
+			: "Waiting for your saved room. Try again in a moment.",
+	);
+	return true;
+}
+function owns() {
+	const active = canWriteLocal();
+	const gained = initialized && !writable && active;
+	writable = active;
+	if (gained) {
+		const latest = reloadLocal();
+		if (latest && compatible(latest)) applySave(latest);
+		else if (!latest && !unavailablePack) save();
+	}
+	if (initialized) {
+		renderHeader();
+		if (panel === "settings") renderPanel();
+	}
+}
+function applySave(s: SaveData) {
+	const t = themes.find((x) => x.id === s.themeId);
+	if (!t || !compatible(s)) {
+		throw Error("This room uses assets that aren’t installed.");
+	}
+	prefs = { ...s.preferences };
+	number = s.levelNumber;
+	theme = t;
+	level = s.level;
+	state = s.state;
+	resetBoard();
+	paint();
+}
+let dismissedCloudChoice = "";
+function choiceKey() {
+	return cloud
+		? [cloud.status, cloud.cloudUpdatedAt, cloud.accountEmail].join("/")
+		: "";
+}
+function cloudChanged() {
+	if (!initialized) return;
+	if (
+		(cloud?.status === "conflict" ||
+			(cloud?.status === "preview" && cloud?.other)) &&
+		panel !== "conflict" &&
+		dismissedCloudChoice !== choiceKey()
+	)
+		openPanel("conflict");
+	else if (panel === "settings" || panel === "conflict") renderPanel();
+}
+
+$("app").innerHTML =
+	`<main class="cabinet" aria-label="Curio Cove game"><header class="mast"><div class="wordmark">${emblem}<span>Curio <i>Cove</i></span></div><div class="header-tools"><div class="wallet" aria-label="Coin balance">${ico("coin")}<b id="coins"></b></div><button class="icon-button settings-btn" id="settings" aria-label="Open settings">${ico("menu")}</button></div></header>
+<div class="play-layout"><aside class="supply"><div class="room-heading"><div><div class="room-no"><span class="room-line"></span><span id="room-no"></span></div><h1 id="room-name"></h1></div><div class="progress-count" aria-label="Items sorted"><b id="sorted"></b><small> sorted</small></div></div><div class="progress-track" id="progress" role="progressbar" aria-label="Room progress"><i></i></div>
+<section class="orders" aria-label="Active baskets"><div class="section-label"><span>${ico("basket")} Baskets</span><small>Find these items</small></div><div id="baskets" class="baskets"></div></section><div class="desk-note"><span>${ico("hand")}</span><div><b>Pick up and sort</b><p>Tap an uncovered item. Matches go to a basket; extras wait in your tray. Drag to explore the room.</p></div></div></aside>
+<div class="workbench"><section class="stage" id="stage" aria-label="Illustrated search area"><div id="viewport" tabindex="0" role="group" aria-label="Search the room. Drag to explore, pinch to zoom. Use arrow keys to pan."><div id="world"><div id="pieces"></div></div></div><span id="notice" role="status" aria-live="polite" hidden></span><div id="win" hidden></div><span id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></span></section><div class="scene-controls" role="group" aria-label="Room navigation"><span id="pan-cue" class="pan-cue" aria-hidden="true">${ico("hand")} Drag to explore</span><div class="zoom-bar"><button id="out" title="Zoom out" aria-label="Zoom out">${ico("minus")}</button><button id="fit" title="Reset zoom and center" aria-label="Reset view">${ico("fit")}</button><button id="in" title="Zoom in" aria-label="Zoom in">${ico("plus")}</button></div></div>
+<section class="holding" aria-label="Holding tray"><div class="section-label"><span>${ico("tray")} Holding tray</span><small id="holding-count"></small></div><div class="tray" id="tray"></div></section><nav class="tool-row" aria-label="Game tools"><button id="undo">${ico("undo")} Undo</button><button id="hint">${ico("hint")} Hint <small>${HINT_COST} ${ico("coin")}</small></button><button id="about" class="help-button" aria-label="How to play">?</button></nav></div></div></main><dialog id="sheet" aria-labelledby="sheet-title"><div class="sheet-shell"><div class="sheet-heading"><div><span class="overline">CURIO COVE</span><h2 id="sheet-title"></h2></div><button class="icon-button close-sheet" id="close" aria-label="Close dialog">${ico("x")}</button></div><div id="sheet-body"></div></div></dialog>`;
+
+function renderHeader() {
+	document.documentElement.dataset.appearance = prefs.appearance;
+	document.documentElement.dataset.roomTheme = theme.id;
+	document.documentElement.style.setProperty("--theme-paper", theme.palette.bg);
+	document.documentElement.style.setProperty("--theme-panel", theme.palette.ui);
+	document.documentElement.style.setProperty("--theme-ink", theme.palette.text);
+	document.documentElement.style.setProperty(
+		"--world-accent",
+		theme.palette.accent,
+	);
+	$("coins").textContent = String(state.coins);
+	$("room-no").textContent = "ROOM " + String(number).padStart(2, "0");
+	$("room-name").textContent = theme.name;
+	$("sorted").textContent = state.sorted + " / " + level.items.length;
+	$("progress").setAttribute("aria-valuemax", String(level.items.length));
+	$("progress").setAttribute("aria-valuenow", String(state.sorted));
+	$("progress").setAttribute("aria-valuemin", "0");
+	($("progress").firstElementChild as HTMLElement).style.width =
+		(state.sorted / level.items.length) * 100 + "%";
+	setAudioPreferences(prefs.musicVolume, prefs.sfxVolume);
+}
+function baskets() {
+	const el = $("baskets");
+	el.innerHTML = state.active
+		.map(
+			(q, i) =>
+				`<div class="basket basket-${i}" data-quota="${esc(q.typeId)}" aria-label="${encodeName(q.typeId)}, ${q.filled} of ${q.target}"><div class="basket-liner"><img alt="" src="${esc(image(q.typeId, 0))}"><div><strong>${encodeName(q.typeId)}</strong><b>${q.filled}<em> / </em>${q.target}</b></div></div><div class="basket-lip"><span>${Array.from({ length: Math.min(7, q.target) }, (_, j) => `<i class="${j < q.filled ? "done" : ""}"></i>`).join("")}</span></div></div>`,
+		)
+		.join("");
+	if (!state.active.length)
+		el.innerHTML = '<p class="all-filled">All baskets filled!</p>';
+}
+function tray() {
+	const e = $("tray");
+	$("holding-count").textContent = state.held.length + " / " + state.capacity;
+	e.style.setProperty(
+		"--slots",
+		String(state.capacity + (state.capacity < MAX_CAPACITY ? 1 : 0)),
+	);
+	e.innerHTML =
+		Array.from({ length: state.capacity }, (_, i) => {
+			const it = itemMap.get(state.held[i]);
+			return `<div class="slot${it ? " occupied" : ""}" aria-label="${it ? encodeName(it.typeId) : "Empty holding slot"}">${it ? `<img src="${esc(image(it.typeId, it.variant))}" alt="${encodeName(it.typeId)}">` : '<i aria-hidden="true"></i>'}</div>`;
+		}).join("") +
+		(state.capacity < MAX_CAPACITY
+			? `<button class="slot add-slot" id="add-slot" title="Add a holding slot" aria-label="Add an extra holding slot for ${OVERFLOW_COST} coins">${ico("plus")}</button>`
+			: "");
+	if ($("add-slot")) $("add-slot").onclick = () => openPanel("space");
+}
+// The square touch target is only a fallback. A tap on a visible sprite
+// takes precedence over the transparent margins of another sprite above it.
+const alphaMasks = new Map<string, Uint8ClampedArray>();
+const MASK_SIZE = 48;
+function rememberMask(im: HTMLImageElement) {
+	if (alphaMasks.has(im.src) || !im.naturalWidth) return;
+	try {
+		const canvas = document.createElement("canvas");
+		canvas.width = canvas.height = MASK_SIZE;
+		const ctx = canvas.getContext("2d", { willReadFrequently: true });
+		if (!ctx) return;
+		const factor = MASK_SIZE / Math.max(im.naturalWidth, im.naturalHeight),
+			w = im.naturalWidth * factor,
+			h = im.naturalHeight * factor;
+		ctx.drawImage(im, (MASK_SIZE - w) / 2, (MASK_SIZE - h) / 2, w, h);
+		alphaMasks.set(im.src, ctx.getImageData(0, 0, MASK_SIZE, MASK_SIZE).data);
+	} catch {
+		/* no readable pixel data; touch targets remain usable */
+	}
+}
+function pick(it: BoardItem) {
+	if (Date.now() < ignoreUntil || panel || readOnly()) return;
+	startMusic();
+	accept(tapItem(level, state, it.id), it);
+}
+function spriteUnderPointer(clientX: number, clientY: number) {
+	const r = viewport.getBoundingClientRect(),
+		x = (clientX - r.left - left) / scale,
+		y = (clientY - r.top - top) / scale;
+	const candidates = state.remaining
+		.map((id) => itemMap.get(id)!)
+		.sort((a, b) => b.layer - a.layer);
+	let nearest: BoardItem | null = null,
+		minDistance = Infinity;
+	for (const it of candidates) {
+		const dx = x - it.x,
+			dy = y - it.y,
+			angle = (it.angle * Math.PI) / 180;
+		const u = (dx * Math.cos(angle) + dy * Math.sin(angle)) / it.size + 0.5,
+			v = (-dx * Math.sin(angle) + dy * Math.cos(angle)) / it.size + 0.5;
+		const im = tileNodes.get(it.id)?.querySelector("img");
+		if (im && u >= 0 && u < 1 && v >= 0 && v < 1) {
+			const mask = alphaMasks.get(im.src);
+			if (
+				mask &&
+				mask[
+					(Math.floor(v * MASK_SIZE) * MASK_SIZE + Math.floor(u * MASK_SIZE)) *
+						4 +
+						3
+				] >= 48
+			)
+				return it;
+		}
+		const half = Math.max(it.size / 2, 22 / scale),
+			dist = Math.hypot(dx, dy);
+		if (
+			Math.abs(dx) <= half &&
+			Math.abs(dy) <= half &&
+			dist < minDistance &&
+			isExposed(level, state, it.id)
+		) {
+			nearest = it;
+			minDistance = dist;
+		}
+	}
+	return nearest;
+}
+function makeTile(it: BoardItem) {
+	const b = document.createElement("button");
+	b.className = "piece";
+	b.dataset.item = it.id;
+	b.dataset.type = it.typeId;
+	b.style.left = it.x + "px";
+	b.style.top = it.y + "px";
+	b.style.setProperty("--size", String(it.size) + "px");
+	b.style.setProperty("--angle", String(it.angle) + "deg");
+	b.style.zIndex = String(it.layer + 2);
+	const im = document.createElement("img");
+	im.onload = () => rememberMask(im);
+	im.src = image(it.typeId, it.variant);
+	if (im.complete) rememberMask(im);
+	im.alt = "";
+	im.draggable = false;
+	b.append(im);
+	b.onclick = (e) => {
+		// Zero-detail activation comes from keyboard, accessibility or script.
+		if (e.detail === 0) {
+			e.stopPropagation();
+			pick(it);
+		}
+	};
+	return b;
+}
+function pieces() {
+	const remain = new Set(state.remaining);
+	for (const [id, el] of tileNodes) {
+		if (!remain.has(id)) {
+			el.remove();
+			tileNodes.delete(id);
+		}
+	}
+	for (const id of state.remaining) {
+		const it = itemMap.get(id);
+		if (!it) continue;
+		let el = tileNodes.get(id);
+		if (!el) {
+			el = makeTile(it);
+			tileNodes.set(id, el);
+			$("pieces").append(el);
+		}
+		const free = isExposed(level, state, id);
+		el.dataset.exposed = String(free);
+		el.classList.toggle("hinted", state.hint === id);
+		el.setAttribute(
+			"aria-label",
+			(cats.get(it.typeId)?.label || it.typeId) + (free ? "" : ", covered"),
+		);
+		el.setAttribute("aria-disabled", free ? "false" : "true");
+		el.tabIndex = free ? 0 : -1;
+	}
+}
+function resetBoard() {
+	itemMap = new Map(level.items.map((i) => [i.id, i]));
+	cats = new Map(theme.items.map((i) => [i.typeId, i]));
+	tileNodes.clear();
+	$("pieces").replaceChildren();
+	$("world").style.width = level.width + "px";
+	$("world").style.height = level.height + "px";
+	$("world").style.backgroundImage = `url("${asset(theme.background)}")`;
+	$("world").style.backgroundColor = theme.palette.scene;
+	zoom = 0;
+	updateViewport(true);
+}
+function paint() {
+	renderHeader();
+	baskets();
+	pieces();
+	tray();
+	$<HTMLButtonElement>("undo").disabled = !state.history.length;
+	$<HTMLButtonElement>("hint").disabled =
+		state.completed || !state.remaining.length;
+	const win = $("win");
+	win.hidden = !state.completed;
+	if (state.completed) {
+		win.innerHTML = `<div class="win-card"><span class="win-icon">${ico("check")}</span><div><small>ROOM ${number} COMPLETE</small><strong>All sorted!</strong><span class="earned">${ico("coin")} +${completionReward(number)} coins</span></div><button id="next-room">Next room ${ico("next")}</button></div>`;
+		$("next-room").onclick = nextRoom;
+	}
+}
+function nextRoom() {
+	if (!state.completed || readOnly()) return;
+	number++;
+	theme = themes[(number - 1) % themes.length];
+	level = generateLevel(theme, number);
+	state = initialState(level, state.coins);
+	resetBoard();
+	paint();
+	save();
+	if (cloud?.connected && !cloud.pending) void cloud.sync(true).catch(() => {});
+	$("viewport").focus({ preventScroll: true });
+}
+function accept(r: MoveResult, it?: BoardItem) {
+	playSfx(r.sound);
+	if (!r.accepted) {
+		notify(r.reason || "Pick up the item on top first.");
+		if (it && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+			tileNodes
+				.get(it.id)
+				?.animate([{ filter: "brightness(1.25)" }, { filter: "none" }], {
+					duration: 220,
+				});
+		return;
+	}
+	const before = state;
+	const keyPick = !!it && tileNodes.get(it.id)?.matches(":focus-visible");
+	const from = it ? tileNodes.get(it.id)?.getBoundingClientRect() : null;
+	state = r.state;
+	paint();
+	save();
+	if (state.completed && !before.completed) {
+		$("next-room").focus({ preventScroll: true });
+		$("announcer").textContent =
+			"Room complete. " + completionReward(number) + " coins earned.";
+	} else if (it) {
+		$("announcer").textContent =
+			(cats.get(it.typeId)?.label || it.typeId) +
+			(state.held.includes(it.id) ? " moved to holding tray." : " sorted.") +
+			" " +
+			state.sorted +
+			" of " +
+			level.items.length +
+			" sorted.";
+		if (keyPick) {
+			const nearest = state.remaining
+				.map((id) => itemMap.get(id)!)
+				.filter((i) => tileNodes.get(i.id)?.dataset.exposed === "true")
+				.sort(
+					(a, b) =>
+						Math.hypot(a.x - it.x, a.y - it.y) -
+						Math.hypot(b.x - it.x, b.y - it.y),
+				)[0];
+			if (nearest) tileNodes.get(nearest.id)?.focus({ preventScroll: true });
+		}
+	}
+	if (it && from && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+		const dest = state.held.includes(it.id)
+			? $("tray")
+			: $("baskets").querySelector<HTMLElement>(
+					'[data-quota="' + CSS.escape(it.typeId) + '"]',
+				) || $("baskets");
+		fly(it, from, dest.getBoundingClientRect());
+	}
+	if (r.sound === "basket") notify("Basket filled!");
+	else if (before.held.length > 0 && state.held.length < before.held.length)
+		notify("Items sorted from your holding tray.");
+	else if (state.held.length === state.capacity && !state.completed)
+		notify("Tray full. Match an open basket, or undo.");
+}
+function fly(it: BoardItem, from: DOMRect, to: DOMRect) {
+	const im = new Image();
+	im.className = "flying";
+	im.src = image(it.typeId, it.variant);
+	im.style.cssText = `left:${from.x + from.width / 2 - 20}px;top:${from.y + from.height / 2 - 20}px;`;
+	document.body.append(im);
+	const a = im.animate(
+		[
+			{ transform: "translate(0,0) scale(1)", opacity: 0.94 },
+			{
+				transform: `translate(${to.x + to.width / 2 - from.x - from.width / 2}px,${to.y + to.height / 2 - from.y - from.height / 2}px) scale(.35)`,
+				opacity: 0,
+			},
+		],
+		{ duration: 280, easing: "cubic-bezier(.16,.65,.33,1)", fill: "forwards" },
+	);
+	a.onfinish = () => im.remove();
+	a.oncancel = () => im.remove();
+}
+
+const viewport = $("viewport"),
+	world = $("world");
+viewport.addEventListener("click", (e) => {
+	if (e.detail === 0 || Date.now() < ignoreUntil || panel || state.completed)
+		return;
+	const item = spriteUnderPointer(e.clientX, e.clientY);
+	if (item) pick(item);
+});
+const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
+function moveView() {
+	const w = viewport.clientWidth,
+		h = viewport.clientHeight,
+		areaW = level.width * scale,
+		areaH = level.height * scale;
+	left = areaW <= w ? (w - areaW) / 2 : clamp(left, w - areaW, 0);
+	top = areaH <= h ? (h - areaH) / 2 : clamp(top, h - areaH, 0);
+	world.style.transform = `translate(${left}px,${top}px) scale(${scale})`;
+	world.style.setProperty("--hit", 44 / scale + "px");
+	const canPan = Math.max(areaW - w, areaH - h) >= 28;
+	const cue = $("pan-cue"),
+		value = String(canPan);
+	if (cue.dataset.pan !== value) {
+		cue.dataset.pan = value;
+		cue.innerHTML = canPan
+			? ico("hand") + " Drag to explore"
+			: ico("fit") + " Pinch or tap to zoom";
+	}
+	$<HTMLButtonElement>("out").disabled = zoom <= 1.001;
+	$<HTMLButtonElement>("in").disabled = zoom >= 2.999;
+}
+function updateViewport(reset = false) {
+	const w = viewport.clientWidth,
+		h = viewport.clientHeight;
+	if (!w || !h) return;
+	fitScale = Math.min(w / level.width, h / level.height);
+	if (!zoom)
+		zoom = clamp(Math.max(w / level.width, h / level.height) / fitScale, 1, 3);
+	scale = fitScale * zoom;
+	if (reset) {
+		left = (w - level.width * scale) / 2;
+		top = Math.min(0, (h - level.height * scale) * 0.18);
+	}
+	moveView();
+}
+function zoomTo(newZ: number, x: number, y: number) {
+	let nx = (x - left) / scale,
+		ny = (y - top) / scale;
+	zoom = clamp(newZ, 1, 3);
+	scale = zoom * fitScale;
+	left = x - nx * scale;
+	top = y - ny * scale;
+	moveView();
+}
+function frameHint(id: string) {
+	const it = itemMap.get(id);
+	if (!it) return;
+	const h = viewport.clientHeight,
+		w = viewport.clientWidth;
+	const oldCenterInView =
+		it.x * scale + left >= 35 &&
+		it.x * scale + left <= w - 35 &&
+		it.y * scale + top >= 35 &&
+		it.y * scale + top <= h - 35;
+	if (!oldCenterInView) {
+		left = w / 2 - it.x * scale;
+		top = h / 2 - it.y * scale;
+		moveView();
+	}
+	const el = tileNodes.get(id);
+	el?.classList.add("hint-pulse");
+	clearTimeout(hintTimer);
+	hintTimer = window.setTimeout(() => el?.classList.remove("hint-pulse"), 2500);
+}
+const pointers = new Map<number, { x: number; y: number }>();
+let ignoreUntil = 0,
+	dragged = false,
+	startX = 0,
+	startY = 0,
+	prevX = 0,
+	prevY = 0,
+	prevSep = 0;
+const getPair = () => {
+	let [a, b] = Array.from(pointers.values());
+	return {
+		x: (a.x + b.x) / 2,
+		y: (a.y + b.y) / 2,
+		sep: Math.hypot(a.x - b.x, a.y - b.y),
+	};
+};
+viewport.addEventListener("pointerdown", (e) => {
+	if (e.button !== 0) return;
+	pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+	if (pointers.size === 1) {
+		dragged = false;
+		startX = prevX = e.clientX;
+		startY = prevY = e.clientY;
+	} else if (pointers.size === 2) {
+		const p = getPair();
+		prevSep = p.sep;
+		prevX = p.x;
+		prevY = p.y;
+		dragged = true;
+		for (const id of pointers.keys())
+			try {
+				viewport.setPointerCapture(id);
+			} catch {
+				/* released */
+			}
+	}
+});
+window.addEventListener("pointermove", (e) => {
+	if (!pointers.has(e.pointerId)) return;
+	pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+	if (pointers.size === 2) {
+		const p = getPair(),
+			r = viewport.getBoundingClientRect();
+		left += p.x - prevX;
+		top += p.y - prevY;
+		zoomTo(zoom * (p.sep / Math.max(1, prevSep)), p.x - r.x, p.y - r.y);
+		prevSep = p.sep;
+		prevX = p.x;
+		prevY = p.y;
+	} else if (pointers.size === 1) {
+		if (!dragged && Math.hypot(e.clientX - startX, e.clientY - startY) < 6)
+			return;
+		if (!dragged) {
+			dragged = true;
+			try {
+				viewport.setPointerCapture(e.pointerId);
+			} catch {
+				/* released */
+			}
+		}
+		left += e.clientX - prevX;
+		top += e.clientY - prevY;
+		prevX = e.clientX;
+		prevY = e.clientY;
+		moveView();
+	}
+});
+function endPointer(e: PointerEvent) {
+	if (!pointers.has(e.pointerId)) return;
+	pointers.delete(e.pointerId);
+	if (dragged) ignoreUntil = Date.now() + 180;
+	if (pointers.size === 1) {
+		let p = Array.from(pointers.values())[0];
+		prevX = p.x;
+		prevY = p.y;
+	}
+}
+window.addEventListener("pointerup", endPointer);
+window.addEventListener("pointercancel", endPointer);
+viewport.addEventListener(
+	"wheel",
+	(e) => {
+		e.preventDefault();
+		const r = viewport.getBoundingClientRect();
+		if (
+			e.ctrlKey ||
+			e.metaKey ||
+			(!e.shiftKey && Math.abs(e.deltaY) > Math.abs(e.deltaX) * 2)
+		) {
+			zoomTo(
+				zoom * Math.exp(-e.deltaY * 0.004),
+				e.clientX - r.x,
+				e.clientY - r.y,
+			);
+		} else {
+			left -= e.shiftKey ? e.deltaY : e.deltaX;
+			top -= e.shiftKey ? 0 : e.deltaY;
+			moveView();
+		}
+	},
+	{ passive: false },
+);
+viewport.addEventListener("keydown", (e) => {
+	const offsets: Record<string, [number, number]> = {
+		ArrowLeft: [55, 0],
+		ArrowRight: [-55, 0],
+		ArrowUp: [0, 55],
+		ArrowDown: [0, -55],
+	};
+	if (offsets[e.key]) {
+		e.preventDefault();
+		left += offsets[e.key][0];
+		top += offsets[e.key][1];
+		moveView();
+	}
+});
+viewport.addEventListener("focusin", (e) => {
+	const tile = (e.target as HTMLElement)?.closest<HTMLButtonElement>(".piece");
+	if (tile?.matches(":focus-visible") && tile.dataset.item) {
+		const v = itemMap.get(tile.dataset.item);
+		if (!v) return;
+		const w = viewport.clientWidth,
+			h = viewport.clientHeight;
+		if (
+			v.x * scale + left < 30 ||
+			v.x * scale + left > w - 30 ||
+			v.y * scale + top < 30 ||
+			v.y * scale + top > h - 45
+		) {
+			left = w / 2 - v.x * scale;
+			top = h / 2 - v.y * scale;
+			moveView();
+		}
+	}
+});
+new ResizeObserver(() => {
+	updateViewport(true);
+}).observe(viewport);
+$("in").onclick = () =>
+	zoomTo(zoom + 0.3, viewport.clientWidth / 2, viewport.clientHeight / 2);
+$("out").onclick = () =>
+	zoomTo(zoom - 0.3, viewport.clientWidth / 2, viewport.clientHeight / 2);
+$("fit").onclick = () => {
+	zoom = 1;
+	updateViewport(true);
+};
+$("undo").onclick = () => {
+	if (readOnly()) return;
+	startMusic();
+	state = undo(state);
+	paint();
+	save();
+	notify("Last move undone.");
+};
+$("hint").onclick = () => {
+	if (readOnly()) return;
+	startMusic();
+	const r = buyHint(level, state);
+	accept(r);
+	if (r.accepted && state.hint) {
+		frameHint(state.hint);
+		notify("Look for the outlined item.");
+	}
+};
+$("settings").onclick = () => openPanel("settings");
+$("about").onclick = () => openPanel("help");
+const sheet = $<HTMLDialogElement>("sheet");
+function openPanel(which: NonNullable<typeof panel>) {
+	if (!sheet.open) lastFocus = document.activeElement as HTMLElement;
+	panel = which;
+	renderPanel();
+	if (!sheet.open) sheet.showModal();
+	$("close").focus({ preventScroll: true });
+}
+function closePanel() {
+	if (panel === "conflict") dismissedCloudChoice = choiceKey();
+	if (panel === "conflict" && cloud?.status === "preview")
+		cloud.cancelPreview();
+	panel = null;
+	if (sheet.open) sheet.close();
+	lastFocus?.focus({ preventScroll: true });
+}
+$("close").onclick = closePanel;
+sheet.addEventListener("cancel", (e) => {
+	e.preventDefault();
+	closePanel();
+});
+sheet.addEventListener("click", (e) => {
+	if (e.target === sheet) closePanel();
+});
+function act(id: string, fn: () => void) {
+	const el = $(id);
+	if (el) el.onclick = fn;
+}
+const balances = (s: SaveData) =>
+	`Room ${s.levelNumber} · ${s.state.sorted} sorted · ${s.coins} coins`;
+const cloudWords: Record<string, string> = {
+	guest: "Your progress is saved on this device.",
+	ready: "Your cloud save is connected.",
+	"local-unavailable":
+		"Cloud sync is paused because device storage is unavailable.",
+	offline: "Offline. Play continues on this device.",
+	busy: "Checking your saved room…",
+	readonly: "Another tab is using this save.",
+	expired: "Sign in again to use your cloud save.",
+	denied: "Your account couldn’t access its save.",
+	conflict: "Two versions of your room need a choice.",
+	preview: "Compare your saved rooms.",
+	changed: "Something changed. Check the versions again.",
+	invalid: "This save couldn’t be verified; it hasn’t been applied.",
+	logoutFailed: "Couldn’t sign out yet. Please try again.",
+};
+function cloudCall(f: (() => Promise<void>) | undefined) {
+	if (!f) return;
+	void f()
+		.then(cloudChanged)
+		.catch(() => {
+			notify(
+				"Couldn’t complete that cloud action. Your local room is unchanged.",
+			);
+			cloudChanged();
+		});
+}
+function renderPanel() {
+	const title = $("sheet-title"),
+		body = $("sheet-body");
+	if (!panel) return;
+	if (panel === "help") {
+		title.textContent = "How to play";
+		body.innerHTML = `<div class="how"><p><b>1. Find a match.</b> Tap any uncovered item that matches a basket.</p><p><b>2. Fill a basket.</b> Reach its quota to bring in a new category. Other finds wait in your holding tray and sort automatically when they match.</p><p><b>3. Take your time.</b> Drag the room or pinch to zoom. Undo is free. Hints and extra tray slots are optional.</p></div><button class="primary" id="done-panel">Back to my room</button>`;
+		act("done-panel", closePanel);
+		return;
+	}
+	if (panel === "space") {
+		title.textContent = "Room for one more?";
+		body.innerHTML = `<p>Add one holding slot for this room. Your other slots and items stay just as they are.</p><div class="price-line"><span>Wallet</span><b>${ico("coin")} ${state.coins}</b></div><button class="primary" id="buy-space" ${state.coins < OVERFLOW_COST || state.capacity >= MAX_CAPACITY ? "disabled" : ""}>Add slot · ${OVERFLOW_COST} coins</button><button class="ghost" id="done-panel">Keep my tray</button>`;
+		act("buy-space", () => {
+			if (readOnly()) return;
+			const r = buyOverflow(state);
+			closePanel();
+			accept(r);
+			if (r.accepted) notify("Added one holding slot for this room.");
+		});
+		act("done-panel", closePanel);
+		return;
+	}
+	if (panel === "restart") {
+		title.textContent = "Restart this room?";
+		body.innerHTML =
+			'<p>Return the pieces and baskets to their starting positions. Keep your coins and any extra tray slots.</p><button class="primary" id="restart-now">Restart room</button><button class="ghost" id="done-panel">Keep playing</button>';
+		act("done-panel", closePanel);
+		act("restart-now", () => {
+			if (readOnly()) return;
+			if (state.completed) return;
+			state = { ...initialState(level, state.coins), capacity: state.capacity };
+			resetBoard();
+			paint();
+			save();
+			closePanel();
+			notify("Fresh start. Same room.");
+		});
+		return;
+	}
+	if (panel === "backup") {
+		const selection = backupChoice,
+			candidate = selection ? cloud?.history[selection.index] : null;
+		const valid =
+			selection &&
+			candidate &&
+			candidate.time === selection.time &&
+			candidate.value.levelNumber === selection.level &&
+			candidate.value.state.sorted === selection.count &&
+			cloud?.status === "ready";
+		if (!valid) {
+			panel = "settings";
+			renderPanel();
+			notify("The cloud versions changed. Review the latest list.");
+			return;
+		}
+		title.textContent = "Restore this backup?";
+		body.innerHTML = `<p>This will replace your current room on this device and in your cloud save with the selected backup.</p><div class="price-line"><span>Backup</span><b>${esc(balances(candidate.value))}</b></div><button id="restore-backup" class="primary">Restore this backup</button><button id="back-settings" class="ghost">Keep my current room</button>`;
+		act("restore-backup", () => {
+			const check = cloud?.history[selection.index];
+			if (
+				!check ||
+				check.time !== selection.time ||
+				cloud?.status !== "ready"
+			) {
+				openPanel("settings");
+				return;
+			}
+			panel = "settings";
+			cloudCall(() => cloud!.resolve(selection.index));
+		});
+		act("back-settings", () => openPanel("settings"));
+		return;
+	}
+	if (panel === "conflict") {
+		const other = cloud?.other;
+		if (!other && cloud?.status === "conflict") {
+			title.textContent = "Start a cloud save?";
+			body.innerHTML = `<p>Your account has no cloud room yet. Save this device’s room to your account, or keep playing locally.</p><div class="price-line"><b>${esc(balances(current()))}</b></div><button class="primary" id="keep-local">Save this device to cloud</button><button class="ghost" id="done-panel">Decide later</button>`;
+			act("keep-local", () => cloudCall(() => cloud!.resolve("local")));
+			act("done-panel", closePanel);
+			return;
+		}
+		if (cloud?.status === "changed") {
+			title.textContent = "Cloud room changed";
+			body.innerHTML =
+				'<p>A newer version arrived while you were comparing. Refresh the preview before choosing.</p><button id="review-cloud" class="primary">Compare again</button><button id="done-panel" class="ghost">Decide later</button>';
+			act("review-cloud", () => cloudCall(() => cloud!.preview()));
+			act("done-panel", closePanel);
+			return;
+		}
+		if (!other) {
+			panel = "settings";
+			renderPanel();
+			return;
+		}
+		if (cloud?.status === "preview") {
+			title.textContent = "Cloud room preview";
+			body.innerHTML = `<p>Compare before restoring. Keeping your device unchanged will not replace the cloud room.</p><div class="price-line"><span>This device</span><b>${esc(balances(current()))}</b></div><button class="choice" id="restore-cloud"><strong>Restore cloud room</strong><small>${esc(balances(other))}</small></button><button class="ghost" id="done-panel">Keep this device unchanged</button>`;
+			act("restore-cloud", () => cloudCall(() => cloud!.resolve("cloud")));
+			act("done-panel", closePanel);
+			return;
+		}
+		title.textContent = "Choose your room";
+		body.innerHTML = `<p>These are two different saves. Choose the one you want to keep on this device and in the cloud.</p><button class="choice" id="keep-local"><strong>Keep this device</strong><small>${esc(balances(current()))}</small></button><button class="choice" id="restore-cloud"><strong>Use cloud room</strong><small>${esc(balances(other))}</small></button><button class="ghost" id="done-panel">Decide later</button>`;
+		act("keep-local", () => cloudCall(() => cloud!.resolve("local")));
+		act("restore-cloud", () => cloudCall(() => cloud!.resolve("cloud")));
+		act("done-panel", closePanel);
+		return;
+	}
+	title.textContent = "Settings";
+	const status = cloud?.status || "guest",
+		user = cloud?.accountEmail,
+		local = localSaveStatus();
+	body.innerHTML = `<section class="setting-section"><h3>Appearance</h3><div class="segments" role="group" aria-label="Appearance">${(["auto", "light", "dark"] as Appearance[]).map((x) => `<button data-look="${x}" aria-pressed="${prefs.appearance === x}">${x === "auto" ? "System" : x === "light" ? "Light" : "Dark"}</button>`).join("")}</div></section><section class="setting-section"><h3>Sound</h3>${(["musicVolume", "sfxVolume"] as const).map((k, i) => `<label class="slider-row" for="${k}"><span>${i ? "Sound effects" : "Music"}</span><input id="${k}" type="range" min="0" max="100" value="${Math.round(prefs[k] * 100)}"><output id="${k}-v">${Math.round(prefs[k] * 100)}%</output></label>`).join("")}</section><section class="setting-section"><h3>${ico("cloud")} Saved game</h3><p>${user ? esc(user) + "<br>" : ""}${local === "unavailable" ? "Storage unavailable: progress lasts only in this session. " : local === "invalid" ? "Your previous save couldn’t be read. " : local === "readonly" ? "Read-only: another tab is open. " : ""}${esc(cloudWords[status] || status)}${!cloud ? " Cloud sync isn’t connected in this build." : ""}</p><div class="settings-actions">${cloud ? (cloud.connected && status !== "expired" && status !== "denied" ? `<button id="preview-cloud">Compare saves</button><button id="sync-cloud">Sync now</button><button id="sign-out">Sign out</button>` : '<button id="sign-in">Sign in with Google</button>') : ""}</div></section><div class="settings-actions"><button id="help-settings">How to play</button><button id="restart" ${state.completed ? "disabled" : ""}>${ico("restart")} Restart room</button></div>`;
+	body.querySelectorAll<HTMLButtonElement>("[data-look]").forEach(
+		(b) =>
+			(b.onclick = () => {
+				prefs.appearance = b.dataset.look as Appearance;
+				document.documentElement.dataset.appearance = prefs.appearance;
+				save();
+				body
+					.querySelectorAll<HTMLButtonElement>("[data-look]")
+					.forEach((el) => el.setAttribute("aria-pressed", String(el === b)));
+			}),
+	);
+	for (const k of ["musicVolume", "sfxVolume"] as const) {
+		$<HTMLInputElement>(k).oninput = (e) => {
+			const v = Number((e.currentTarget as HTMLInputElement).value);
+			prefs[k] = v / 100;
+			$(k + "-v").textContent = v + "%";
+			setAudioPreferences(prefs.musicVolume, prefs.sfxVolume);
+			if (k === "musicVolume") startMusic();
+			save();
+		};
+	}
+	if (cloud?.connected && status === "ready") {
+		const history = cloud.history;
+		if (history.length) {
+			const section = document.createElement("details");
+			section.className = "backup-list";
+			section.innerHTML = "<summary>Previous cloud saves</summary>";
+			history.forEach((entry, i) => {
+				const btn = document.createElement("button");
+				btn.className = "choice";
+				const label = new Date(entry.time).toLocaleString(undefined, {
+					dateStyle: "medium",
+					timeStyle: "short",
+				});
+				btn.innerHTML = `<strong>${esc(label)}</strong><small>${esc(balances(entry.value))}</small>`;
+				btn.onclick = () => {
+					backupChoice = {
+						index: i,
+						time: entry.time,
+						level: entry.value.levelNumber,
+						count: entry.value.state.sorted,
+					};
+					openPanel("backup");
+				};
+				section.append(btn);
+			});
+			body.querySelector(".setting-section .settings-actions")?.after(section);
+		}
+	}
+	if (cloud?.connected && !$("sign-out")) {
+		const btn = document.createElement("button");
+		btn.id = "sign-out";
+		btn.textContent = "Sign out";
+		body.querySelector(".setting-section .settings-actions")?.append(btn);
+	}
+	act("restart", () => openPanel("restart"));
+	act("help-settings", () => openPanel("help"));
+	act("sign-in", () => cloudCall(() => cloud!.signIn()));
+	act("sign-out", () => cloudCall(() => cloud!.signOut()));
+	act("preview-cloud", () => {
+		dismissedCloudChoice = "";
+		if (cloud?.status === "conflict") openPanel("conflict");
+		else cloudCall(() => cloud!.preview());
+	});
+	act("sync-cloud", () => cloudCall(() => cloud!.sync()));
+	if (hasPwaUpdate()) {
+		const b = document.createElement("button");
+		b.id = "update-app";
+		b.className = "primary";
+		b.textContent = "Install game update";
+		b.onclick = () => {
+			b.disabled = true;
+			b.textContent = "Updating…";
+			applyPwaUpdate();
+		};
+		body.append(b);
+	}
+}
+window.addEventListener("curio-update-ready", () => {
+	if (panel === "settings") renderPanel();
+});
+startSaveSession(owns);
+resetBoard();
+paint();
+initialized = true;
+owns();
+cloud = unavailablePack
+	? null
+	: createCloud({
+			local: () => current(),
+			apply: applySave,
+			changed: cloudChanged,
+			validate: compatible,
+		});

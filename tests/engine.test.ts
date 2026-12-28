@@ -1,0 +1,501 @@
+import { describe, expect, test } from "bun:test";
+import type {
+	BoardItem,
+	GameState,
+	LevelDefinition,
+	ThemeDefinition,
+} from "../src/contracts";
+import {
+	BASE_CAPACITY,
+	buyHint,
+	buyOverflow,
+	completionReward,
+	generateLevel,
+	HINT_COST,
+	hintItem,
+	initialState,
+	isExposed,
+	MAX_CAPACITY,
+	MAX_HISTORY,
+	OVERFLOW_COST,
+	tapItem,
+	undo,
+} from "../src/engine";
+
+function theme(id: string, count = 12): ThemeDefinition {
+	return {
+		id,
+		name: id,
+		description: "Test theme",
+		background: "assets/scene.webp",
+		palette: {
+			bg: "white",
+			ui: "white",
+			text: "black",
+			accent: "blue",
+			scene: "ivory",
+		},
+		items: Array.from({ length: count }, (_, i) => ({
+			typeId: `${id}-type-${i}`,
+			label: `Type ${i}`,
+			variants: [
+				`assets/${id}/${i}-a.png`,
+				`assets/${id}/${i}-b.png`,
+				`assets/${id}/${i}-c.png`,
+			],
+		})),
+	};
+}
+
+function boardItem(
+	id: string,
+	typeId: string,
+	blockedBy: string[] = [],
+	layer = 1,
+): BoardItem {
+	return {
+		id,
+		typeId,
+		variant: 0,
+		x: 120,
+		y: 120,
+		size: 110,
+		angle: 0,
+		layer,
+		blockedBy,
+	};
+}
+
+function handLevel(): LevelDefinition {
+	// Three initial quota types; finishing A brings D into the first slot.
+	// The first D is available but A is covered by it, exercising both
+	// holding capacity and the automatic drain on the newly opened category.
+	return {
+		seed: "test",
+		themeId: "test",
+		number: 1,
+		width: 960,
+		height: 1440,
+		items: [
+			boardItem("a1", "a", ["d1"], 1),
+			boardItem("b1", "b", [], 2),
+			boardItem("c1", "c", [], 3),
+			boardItem("d1", "d", [], 4),
+			boardItem("d2", "d", [], 5),
+		],
+		quotas: [
+			{ id: "q1", typeId: "a", target: 1 },
+			{ id: "q2", typeId: "b", target: 1 },
+			{ id: "q3", typeId: "c", target: 1 },
+			{ id: "q4", typeId: "d", target: 2 },
+		],
+		solution: ["d1", "a1", "b1", "c1", "d2"],
+	};
+}
+
+function tap(level: LevelDefinition, state: GameState, id: string): GameState {
+	const result = tapItem(level, state, id);
+	if (!result.accepted) throw new Error(`Tap ${id} rejected: ${result.reason}`);
+	return result.state;
+}
+
+describe("engine interactions", () => {
+	test("covering object must go into holding; quota rotation auto-drains it", () => {
+		const level = handLevel();
+		const initial = initialState(level, 100);
+		expect(isExposed(level, initial, "a1")).toBe(false);
+		const rejected = tapItem(level, initial, "a1");
+		expect(rejected.accepted).toBe(false);
+		expect(rejected.state).toBe(initial);
+
+		const held = tap(level, initial, "d1");
+		expect(held.held).toEqual(["d1"]);
+		expect(held.sorted).toBe(0);
+		expect(held.remaining).not.toContain("d1");
+		expect(isExposed(level, held, "a1")).toBe(true);
+		expect(initial.held).toEqual([]);
+		expect(initial.remaining).toContain("d1");
+
+		const rotate = tapItem(level, held, "a1");
+		expect(rotate.accepted).toBe(true);
+		expect(rotate.sound).toBe("basket");
+		expect(rotate.state.held).toEqual([]);
+		expect(rotate.state.sorted).toBe(2);
+		expect(rotate.state.active[0]).toEqual({
+			id: "q4",
+			typeId: "d",
+			target: 2,
+			filled: 1,
+		});
+		expect(rotate.state.nextQuota).toBe(4);
+
+		const restored = undo(rotate.state);
+		expect(restored).toEqual(held);
+		const end = tap(
+			level,
+			tap(level, tap(level, rotate.state, "d2"), "b1"),
+			"c1",
+		);
+		expect(end.completed).toBe(true);
+		expect(end.coins).toBe(100 + completionReward(1));
+		expect(end.active).toEqual([]);
+		expect(end.held).toEqual([]);
+		expect(end.remaining).toEqual([]);
+		expect(end.sorted).toBe(5);
+		expect(tapItem(level, end, "c1").state).toBe(end);
+		const beforeEnd = undo(end);
+		expect(beforeEnd.completed).toBe(false);
+		expect(beforeEnd.coins).toBe(100);
+		expect(tap(level, beforeEnd, "c1").coins).toBe(end.coins);
+	});
+
+	test("completion can rotate and drain several quotas in the same tap", () => {
+		const level: LevelDefinition = {
+			...handLevel(),
+			items: [
+				boardItem("a", "a"),
+				boardItem("b", "b"),
+				boardItem("c", "c"),
+				boardItem("d", "d"),
+				boardItem("e", "e"),
+				boardItem("f", "f"),
+			],
+			quotas: ["a", "b", "c", "d", "e", "f"].map((typeId, i) => ({
+				id: `q${i}`,
+				typeId,
+				target: 1,
+			})),
+			solution: ["d", "e", "f", "a", "b", "c"],
+		};
+		let state = initialState(level, 0);
+		for (const id of ["d", "e", "f"]) state = tap(level, state, id);
+		expect(state.held).toEqual(["d", "e", "f"]);
+		state = tap(level, state, "a");
+		expect(state.sorted).toBe(4);
+		expect(state.held).toEqual([]);
+		expect(state.active.map((q) => q.typeId)).toEqual(["b", "c"]);
+		expect(state.nextQuota).toBe(level.quotas.length);
+	});
+
+	test("full holding tray rejects without consuming an item; direct sort still works", () => {
+		const level: LevelDefinition = {
+			...handLevel(),
+			items: [
+				boardItem("a", "a"),
+				boardItem("b", "b"),
+				boardItem("c", "c"),
+				...Array.from({ length: 6 }, (_, i) => boardItem(`d${i}`, "d")),
+			],
+			quotas: [
+				{ id: "q1", typeId: "a", target: 1 },
+				{ id: "q2", typeId: "b", target: 1 },
+				{ id: "q3", typeId: "c", target: 1 },
+				{ id: "q4", typeId: "d", target: 6 },
+			],
+			solution: ["d0", "d1", "d2", "d3", "d4", "a", "d5", "b", "c"],
+		};
+		let state = initialState(level, 100);
+		for (let i = 0; i < BASE_CAPACITY; i++) state = tap(level, state, `d${i}`);
+		const snapshot = JSON.stringify(state);
+		const rejected = tapItem(level, state, "d5");
+		expect(rejected.accepted).toBe(false);
+		expect(rejected.state).toBe(state);
+		expect(JSON.stringify(state)).toBe(snapshot);
+		expect(hintItem(level, state)).toBe("a");
+		const after = tap(level, state, "a");
+		expect(after.held).toEqual([]);
+		expect(after.sorted).toBe(6);
+	});
+
+	test("hints, optional capacity purchase, rejection, and undo never mutate previous states", () => {
+		const level = handLevel();
+		const empty = initialState(level, 0);
+		expect(buyHint(level, empty).state).toBe(empty);
+		expect(buyOverflow(empty).state).toBe(empty);
+
+		const start = initialState(level, 100);
+		const hinted = buyHint(level, start);
+		expect(hinted.accepted).toBe(true);
+		expect(hinted.state.hint).toBe("b1");
+		expect(hinted.state.coins).toBe(100 - HINT_COST);
+		expect(buyHint(level, hinted.state).state).toBe(hinted.state);
+		expect(undo(hinted.state)).toEqual(start);
+
+		const bought = buyOverflow(start);
+		expect(bought.accepted).toBe(true);
+		expect(bought.state.capacity).toBe(BASE_CAPACITY + 1);
+		expect(bought.state.coins).toBe(100 - OVERFLOW_COST);
+		expect(undo(bought.state)).toEqual(start);
+
+		let state = start;
+		while (state.capacity < MAX_CAPACITY) state = buyOverflow(state).state;
+		expect(buyOverflow(state).state).toBe(state);
+		expect(start.capacity).toBe(BASE_CAPACITY);
+	});
+
+	test("a blocked board offers free undo rather than charging for an unsafe hint", () => {
+		const level: LevelDefinition = {
+			...handLevel(),
+			items: [
+				boardItem("a", "a", ["d6"]),
+				boardItem("b", "b", ["d6"]),
+				boardItem("c", "c", ["d6"]),
+				...Array.from({ length: 6 }, (_, i) => boardItem(`d${i + 1}`, "d")),
+			],
+			quotas: [
+				{ id: "q1", typeId: "a", target: 1 },
+				{ id: "q2", typeId: "b", target: 1 },
+				{ id: "q3", typeId: "c", target: 1 },
+				{ id: "q4", typeId: "d", target: 6 },
+			],
+			solution: ["d6", "a", "d1", "d2", "d3", "d4", "d5", "b", "c"],
+		};
+		let state = initialState(level, 100);
+		for (const id of ["d1", "d2", "d3", "d4", "d5"])
+			state = tap(level, state, id);
+		expect(hintItem(level, state)).toBeNull();
+		const result = buyHint(level, state);
+		expect(result.accepted).toBe(false);
+		expect(result.state).toBe(state);
+		expect(undo(state).held.length).toBe(4);
+	});
+
+	test("duplicate active categories use a deterministic basket order", () => {
+		const level: LevelDefinition = {
+			...handLevel(),
+			items: [boardItem("a1", "a"), boardItem("a2", "a"), boardItem("a3", "a")],
+			quotas: [
+				{ id: "q1", typeId: "a", target: 1 },
+				{ id: "q2", typeId: "a", target: 1 },
+				{ id: "q3", typeId: "a", target: 1 },
+			],
+			solution: ["a1", "a2", "a3"],
+		};
+		const state = tap(level, initialState(level, 0), "a2");
+		expect(state.active.map((q) => q.id)).toEqual(["q2", "q3"]);
+		expect(state.sorted).toBe(1);
+		expect(tap(level, tap(level, state, "a3"), "a1").completed).toBe(true);
+	});
+
+	test("save serialization round-trips mid-board; bounded free undo and restart", () => {
+		const level = generateLevel(theme("test"), 42);
+		let state = initialState(level, 100);
+		for (const id of level.solution.slice(0, 28)) state = tap(level, state, id);
+		expect(state.history.length).toBe(MAX_HISTORY);
+		const saved = JSON.parse(JSON.stringify({ level, state })) as {
+			level: LevelDefinition;
+			state: GameState;
+		};
+		expect(saved.level).toEqual(level);
+		expect(saved.state).toEqual(state);
+		const next = level.solution[28];
+		if (!next) throw new Error("Missing witness step.");
+		expect(tapItem(saved.level, saved.state, next)).toEqual(
+			tapItem(level, state, next),
+		);
+		for (let i = 0; i < MAX_HISTORY + 2; i++) state = undo(state);
+		expect(state.history).toEqual([]);
+		expect(undo(state)).toBe(state);
+		expect(state.sorted + state.held.length + state.remaining.length).toBe(
+			level.items.length,
+		);
+		expect(initialState(level, state.coins)).toEqual(
+			initialState(saved.level, state.coins),
+		);
+	});
+});
+
+describe("procedural construction", () => {
+	test("same seed and type catalog produces same board, even reordered; another seed varies", () => {
+		const t = theme("coast");
+		const original = generateLevel(t, 123);
+		expect(generateLevel(t, 123)).toEqual(original);
+		expect(generateLevel({ ...t, items: [...t.items].reverse() }, 123)).toEqual(
+			original,
+		);
+		expect(generateLevel(t, 124)).not.toEqual(original);
+		expect(generateLevel(theme("modern"), 123)).not.toEqual(original);
+		expect(() => generateLevel(t, 0)).toThrow(RangeError);
+		expect(() => generateLevel(t, NaN)).toThrow(RangeError);
+		expect(() => generateLevel({ ...t, items: [] }, 1)).toThrow();
+	});
+
+	test("single-category and two-category themes also remain solvable", () => {
+		for (const count of [1, 2]) {
+			const l = generateLevel(theme("small", count), 500);
+			let state = initialState(l, 0);
+			for (const id of l.solution) state = tap(l, state, id);
+			expect(state.completed).toBe(true);
+		}
+	});
+
+	test("1,280 boards across five themes complete via their witness, including level 100,000", () => {
+		let heldBoards = 0;
+		let blockedBoards = 0;
+		const signatures = new Set<string>();
+		const themes = [
+			theme("classroom", 10),
+			{
+				...theme("craft", 9),
+				playArea: { x: 0.1, y: 0.25, width: 0.8, height: 0.7 },
+			},
+			theme("bakery", 8),
+			theme("antique", 12),
+			{
+				...theme("pool", 8),
+				playArea: { x: 0.06, y: 0.16, width: 0.88, height: 0.78 },
+			},
+		];
+		const levels = [
+			...Array.from({ length: 250 }, (_, i) => i + 1),
+			500,
+			1000,
+			2000,
+			10000,
+			50000,
+			100000,
+		];
+		for (const t of themes) {
+			for (const n of levels) {
+				const level = generateLevel(t, n);
+				const byId = new Map(level.items.map((item) => [item.id, item]));
+				const index = new Map(level.solution.map((id, i) => [id, i]));
+				if (
+					byId.size !== level.items.length ||
+					level.solution.length !== level.items.length ||
+					index.size !== level.items.length
+				) {
+					throw new Error(`Invalid item ids: ${level.seed}`);
+				}
+				if (
+					level.quotas.reduce((sum, q) => sum + q.target, 0) !==
+					level.items.length
+				) {
+					throw new Error(`Quotas don't cover items: ${level.seed}`);
+				}
+				if (level.items.some((item) => item.blockedBy.length > 0))
+					blockedBoards++;
+				for (const item of level.items) {
+					if (
+						!t.items.some(
+							(type) =>
+								type.typeId === item.typeId &&
+								item.variant < type.variants.length,
+						)
+					) {
+						throw new Error(`Invalid sprite: ${level.seed} ${item.id}`);
+					}
+					const half = item.size * Math.SQRT1_2;
+					const area = t.playArea ?? {
+						x: 0.04,
+						y: 0.2,
+						width: 0.92,
+						height: 0.76,
+					};
+					if (
+						item.x - half < area.x * level.width ||
+						item.y - half < area.y * level.height ||
+						item.x + half > (area.x + area.width) * level.width ||
+						item.y + half > (area.y + area.height) * level.height
+					) {
+						throw new Error(`Out of bounds: ${level.seed} ${item.id}`);
+					}
+					for (const id of item.blockedBy) {
+						const blocker = byId.get(id);
+						const blockerIndex = index.get(id);
+						const itemIndex = index.get(item.id);
+						if (
+							!blocker ||
+							blockerIndex === undefined ||
+							itemIndex === undefined ||
+							blocker.layer <= item.layer ||
+							blockerIndex >= itemIndex
+						) {
+							throw new Error(
+								`Invalid blocking relationship: ${level.seed} ${item.id}`,
+							);
+						}
+						if (
+							Math.hypot(item.x - blocker.x, item.y - blocker.y) >=
+							(item.size + blocker.size) * 0.42
+						) {
+							throw new Error(
+								`Non-geometric blocker: ${level.seed} ${item.id}`,
+							);
+						}
+					}
+				}
+				signatures.add(
+					level.items
+						.map((item) => `${item.typeId}:${item.x},${item.y}`)
+						.join(";"),
+				);
+
+				let state = initialState(level, 0);
+				let usedHolding = false;
+				for (const id of level.solution) {
+					if (!isExposed(level, state, id))
+						throw new Error(`Witness blocked: ${level.seed} ${id}`);
+					const result = tapItem(level, state, id);
+					if (!result.accepted)
+						throw new Error(
+							`Witness rejected: ${level.seed} ${id}: ${result.reason}`,
+						);
+					state = result.state;
+					if (
+						state.held.length > BASE_CAPACITY ||
+						state.capacity !== BASE_CAPACITY
+					) {
+						throw new Error(`Witness needed booster: ${level.seed}`);
+					}
+					if (state.held.length > 0) usedHolding = true;
+					if (
+						state.sorted + state.held.length + state.remaining.length !==
+						level.items.length
+					) {
+						throw new Error(`Item accounting failed: ${level.seed}`);
+					}
+					if (
+						state.active.length > 3 ||
+						state.active.some((q) => q.filled >= q.target || q.filled < 0)
+					) {
+						throw new Error(`Invalid active quota: ${level.seed}`);
+					}
+					if (state.history.length > MAX_HISTORY)
+						throw new Error(`History not capped: ${level.seed}`);
+				}
+				if (usedHolding) heldBoards++;
+				if (
+					!state.completed ||
+					state.sorted !== level.items.length ||
+					state.remaining.length ||
+					state.held.length ||
+					state.coins !== completionReward(n)
+				) {
+					throw new Error(`Witness failed to complete: ${level.seed}`);
+				}
+			}
+		}
+		expect(heldBoards).toBeGreaterThan(950);
+		expect(blockedBoards).toBeGreaterThan(1200);
+		expect(signatures.size).toBe(1280);
+	}, 35_000);
+
+	test("every suggested move retains a certified path through 160 varied boards", () => {
+		for (const t of [theme("easy", 8), theme("advanced", 12)]) {
+			for (let i = 1; i <= 80; i++) {
+				const level = generateLevel(t, i < 20 ? i : i * 100);
+				let state = initialState(level, 0);
+				for (let step = 0; step < level.items.length; step++) {
+					const id = hintItem(level, state);
+					if (id === null)
+						throw new Error(`Certified hint path stopped: ${level.seed}`);
+					state = tap(level, state, id);
+				}
+				if (!state.completed || state.capacity !== BASE_CAPACITY) {
+					throw new Error(`Hint path did not complete: ${level.seed}`);
+				}
+			}
+		}
+	}, 20_000);
+});

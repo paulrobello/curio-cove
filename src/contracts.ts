@@ -1,0 +1,29 @@
+export type Appearance = "auto" | "light" | "dark";
+export interface ItemType { typeId: string; label: string; variants: string[] }
+export interface ThemeDefinition {
+  id: string; name: string; description: string;
+  palette: { bg: string; ui: string; accent: string; text: string; scene: string };
+  background: string;
+  // Normalized empty play surface within the background.
+  playArea?: { x: number; y: number; width: number; height: number };
+  items: ItemType[];
+}
+export interface BoardItem {
+  id: string; typeId: string; variant: number;
+  x: number; y: number; size: number; angle: number; layer: number;
+  blockedBy: string[];
+}
+export interface Quota { id: string; typeId: string; target: number }
+export interface ActiveQuota extends Quota { filled: number }
+export interface LevelDefinition {
+  seed: string; themeId: string; number: number; width: number; height: number;
+  items: BoardItem[]; quotas: Quota[]; solution: string[];
+}
+export interface Snapshot {
+  remaining: string[]; held: string[]; active: ActiveQuota[]; nextQuota: number;
+  sorted: number; coins: number; capacity: number; completed: boolean; hint: string | null;
+}
+export interface GameState extends Snapshot { history: Snapshot[] }
+export interface MoveResult { state: GameState; accepted: boolean; sound: "tap"|"sort"|"basket"|"complete"|"blocked"|"hint"; reason?: string }
+export interface Preferences { appearance: Appearance; musicVolume: number; sfxVolume: number }
+export interface SaveData { version: 1; levelNumber: number; themeId: string; coins: number; level: LevelDefinition; state: GameState; preferences: Preferences }

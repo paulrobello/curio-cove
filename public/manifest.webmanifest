@@ -1,0 +1,18 @@
+{
+  "name": "Curio Cove · Find & Sort",
+  "short_name": "Curio Cove",
+  "description": "Find and sort treasures in cozy illustrated rooms. Play at your own pace.",
+  "id": "./",
+  "scope": "./",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f7f2e7",
+  "theme_color": "#16453f",
+  "categories": ["games", "puzzle"],
+  "icons": [
+    {"src":"icons/icon-192.png","type":"image/png","sizes":"192x192","purpose":"any"},
+    {"src":"icons/icon-512.png","type":"image/png","sizes":"512x512","purpose":"any"},
+    {"src":"icons/maskable-512.png","type":"image/png","sizes":"512x512","purpose":"maskable"}
+  ]
+}
