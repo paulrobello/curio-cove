@@ -35,8 +35,12 @@ Tap a visible item to sort it into a matching basket. Each basket has a quota; f
 - Deterministic, modular puzzle generation, independently illustrated objects, rotating quota baskets, and overlapping layers.
 - Eleven modular illustrated worlds and 256 distinct collectible sprites, including classrooms, antique shops, craft studios, poolside picnics, bakeries, toy workshops, kitchens, flower shops, lost property, holiday workshops and music studios.
 - Relaxed, high-contrast mobile controls, light, dark and automatic appearance, and independent sound/music controls.
-- Installable PWA with offline play after the initial load.
+- Installable PWA with a first-play installation offer, an install option in Settings, and offline play after the initial load.
 - Local-first progress with optional Google social sign-in when cloud saves are configured. No login is required to play.
+
+## Install the app
+
+The first visit offers an optional home-screen installation. On browsers that support app installation, tap **Install** and confirm the browser prompt. On iPhone or iPad, use Safari’s Share menu, select **Add to Home Screen**, enable **Open as Web App** if shown, then tap **Add**. If you dismiss the offer, you can return to it in **Settings**. Play can continue in the browser without installation.
 
 ## Saving progress
 

@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.3.1] - 2026-12-27
+- Offer app installation on first play with native browser prompts or iPhone home-screen guidance; keep the invitation optional and available in Settings.
+
 ## [0.3.0] - 2026-12-27
 - 80 additional object illustrations across the five original worlds, providing four visual variants per original item category and 256 collectible sprites across eleven worlds.
 - Preserve existing art indices and saved boards.

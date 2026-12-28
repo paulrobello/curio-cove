@@ -1,5 +1,6 @@
 import "./style.css";
 import { hasPwaUpdate, applyPwaUpdate } from "./pwa.ts";
+import { createBrowserInstall, type InstallPlatform } from "./install";
 import type {
 	Appearance,
 	BoardItem,
@@ -32,7 +33,11 @@ import {
 import { createCloud } from "./cloud";
 import { playSfx, startMusic, setAudioPreferences } from "./audio";
 
+const install = createBrowserInstall();
+
 const glyphs: Record<string, string> = {
+	download: '<path d="M12 3v11m-4-4 4 4 4-4M5 14v5h14v-5"/>',
+	share: '<path d="M12 16V3m-5 5 5-5 5 5M8 10H5v11h14V10h-3"/>',
 	menu: '<path d="M4 7h16M4 17h16M8 4v6m8 4v6"/>',
 	coin: '<circle cx="12" cy="12" r="9"/><path d="m12 6 1.5 4.1L17 12l-3.5 1.9L12 18l-1.5-4.1L7 12l3.5-1.9z"/>',
 	hint: '<path d="M8.5 14.8c-.5-1.8-3.4-3-3.4-6a6.9 6.9 0 1 1 13.8 0c0 3-2.9 4.2-3.4 6zM9 18h6m-5 3h4"/>',
@@ -108,6 +113,7 @@ let panel:
 	| "restart"
 	| "space"
 	| "help"
+	| "install"
 	| "backup"
 	| "conflict"
 	| null = null;
@@ -238,6 +244,7 @@ function cloudChanged() {
 
 $("app").innerHTML =
 	`<main class="cabinet" aria-label="Curio Cove game"><header class="mast"><div class="wordmark">${emblem}<span>Curio <i>Cove</i></span></div><div class="header-tools"><div class="wallet" aria-label="Coin balance">${ico("coin")}<b id="coins"></b></div><button class="icon-button settings-btn" id="settings" aria-label="Open settings">${ico("menu")}</button></div></header>
+<aside id="install-offer" class="install-offer" aria-label="Install Curio Cove" hidden><img class="install-art" src="${asset("icons/icon-192.png")}" alt=""><div class="install-copy"><b>Take Curio Cove with you</b><small>Play from your home screen.</small></div><button id="offer-install" type="button" class="install-action">${ico("download")} Install</button><button id="offer-dismiss" type="button" class="install-dismiss" aria-label="Dismiss install offer">${ico("x")}</button></aside>
 <div class="play-layout"><aside class="supply"><div class="room-heading"><div><div class="room-no"><span class="room-line"></span><span id="room-no"></span></div><h1 id="room-name"></h1></div><div class="progress-count" aria-label="Items sorted"><b id="sorted"></b><small> sorted</small></div></div><div class="progress-track" id="progress" role="progressbar" aria-label="Room progress"><i></i></div>
 <section class="orders" aria-label="Active baskets"><div class="section-label"><span>${ico("basket")} Baskets</span><small>Find these items</small></div><div id="baskets" class="baskets"></div></section><div class="desk-note"><span>${ico("hand")}</span><div><b>Pick up and sort</b><p>Tap an uncovered item. Matches go to a basket; extras wait in your tray. Drag to explore the room.</p></div></div></aside>
 <div class="workbench"><section class="stage" id="stage" aria-label="Illustrated search area"><div id="viewport" tabindex="0" role="group" aria-label="Search the room. Drag to explore, pinch to zoom. Use arrow keys to pan."><div id="world"><div id="pieces"></div></div></div><span id="notice" role="status" aria-live="polite" hidden></span><div id="win" hidden></div><span id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></span></section><div class="scene-controls" role="group" aria-label="Room navigation"><span id="pan-cue" class="pan-cue" aria-hidden="true">${ico("hand")} Drag to explore</span><div class="zoom-bar"><button id="out" title="Zoom out" aria-label="Zoom out">${ico("minus")}</button><button id="fit" title="Reset zoom and center" aria-label="Reset view">${ico("fit")}</button><button id="in" title="Zoom in" aria-label="Zoom in">${ico("plus")}</button></div></div>
@@ -825,10 +832,96 @@ function cloudCall(f: (() => Promise<void>) | undefined) {
 			cloudChanged();
 		});
 }
+const installGuidance: Record<
+	InstallPlatform,
+	{ title: string; steps: string[]; note: string }
+> = {
+	ios: {
+		title: "Add to Home Screen",
+		steps: [
+			"In Safari, tap the Share button (the square with the upward arrow), or open the page menu and choose Share.",
+			"Choose Add to Home Screen. You might need to scroll down.",
+			"If shown, enable Open as Web App. Tap Add, then open Curio Cove from its new icon.",
+		],
+		note: "If Add to Home Screen is missing, open this page in Safari; scroll down to Edit Actions to enable it.",
+	},
+	android: {
+		title: "Add to Home screen",
+		steps: [
+			"Open your browser’s menu (usually the three dots).",
+			"Choose Install app or Add to Home screen.",
+			"Confirm, then open Curio Cove from its new icon.",
+		],
+		note: "The exact wording depends on your browser.",
+	},
+	mac: {
+		title: "Add to Dock",
+		steps: [
+			"Open this page in Safari.",
+			"Choose File → Add to Dock.",
+			"Select Add. Curio Cove will appear in the Dock and Applications.",
+		],
+		note: "Available on macOS Sonoma and newer.",
+	},
+	desktop: {
+		title: "Install Curio Cove",
+		steps: [
+			"Look for the Install icon near the end of the address bar.",
+			"Or open the browser menu and look for Install app, Install this site as an app, or Cast, save and share.",
+			"Confirm to add Curio Cove to your apps.",
+		],
+		note: "If your browser doesn’t offer installation, you can still play here.",
+	},
+	unsupported: {
+		title: "Play in your browser",
+		steps: [],
+		note: "This browser doesn’t currently offer app installation. You can play without installing or open Curio Cove in a supported browser.",
+	},
+};
+function renderInstallOffer() {
+	const offer = $("install-offer");
+	offer.hidden = !install.showOffer;
+	const installButton = $<HTMLButtonElement>("offer-install");
+	installButton.disabled = install.busy;
+	if (!offer.hidden)
+		offer.querySelector("small")!.textContent =
+			install.platform === "mac"
+				? "Play from your Dock."
+				: install.platform === "desktop"
+					? "Launch directly from your apps."
+					: "Play right from your home screen.";
+}
+async function requestInstall() {
+	const beganInSettings = panel === "settings";
+	const result = await install.request();
+	if (result === "guidance") {
+		openPanel("install");
+		if (!beganInSettings) lastFocus = $("settings");
+	} else if (result === "accepted" && panel === "settings") closePanel();
+}
+$("offer-dismiss").onclick = () => {
+	install.dismiss();
+	$("settings").focus({ preventScroll: true });
+};
+$("offer-install").onclick = () => void requestInstall();
+window.addEventListener("curio-install-changed", () => {
+	renderInstallOffer();
+	if (panel === "settings") renderPanel();
+	else if (panel === "install" && !install.available) closePanel();
+});
+renderInstallOffer();
+
 function renderPanel() {
 	const title = $("sheet-title"),
 		body = $("sheet-body");
 	if (!panel) return;
+	if (panel === "install") {
+		const guide = installGuidance[install.platform];
+		title.textContent = guide.title;
+		body.innerHTML = `<div class="install-guide-head"><img src="${asset("icons/icon-192.png")}" alt=""><div><strong>Curio Cove</strong><small>Find a little treasure at your own pace.</small></div></div><ol class="install-steps">${guide.steps.map((step) => `<li>${esc(step)}</li>`).join("")}</ol><p>${esc(guide.note)}</p><button id="done-panel" class="primary">Back to my room</button>`;
+		act("done-panel", closePanel);
+		return;
+	}
 	if (panel === "help") {
 		title.textContent = "How to play";
 		body.innerHTML = `<div class="how"><p><b>1. Find a match.</b> Tap any uncovered item that matches a basket.</p><p><b>2. Fill a basket.</b> Reach its quota to bring in a new category. Other finds wait in your holding tray and sort automatically when they match.</p><p><b>3. Take your time.</b> Drag the room or pinch to zoom. Undo is free. Hints and extra tray slots are optional.</p></div><button class="primary" id="done-panel">Back to my room</button>`;
@@ -1005,6 +1098,13 @@ function renderPanel() {
 		else cloudCall(() => cloud!.preview());
 	});
 	act("sync-cloud", () => cloudCall(() => cloud!.sync()));
+	if (install.available) {
+		const section = document.createElement("section");
+		section.className = "setting-section";
+		section.innerHTML = `<h3>${ico("download")} Play as an app</h3><p>Open Curio Cove directly from your device. Installation is optional.</p><button class="primary install-settings-action" id="settings-install" ${install.busy ? "disabled" : ""}>Install Curio Cove</button>`;
+		body.append(section);
+		act("settings-install", () => void requestInstall());
+	}
 	if (hasPwaUpdate()) {
 		const b = document.createElement("button");
 		b.id = "update-app";
