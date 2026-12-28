@@ -1583,3 +1583,9 @@ dialog::backdrop {
 		max-width: 395px;
 	}
 }
+/* Alternate world envelopes preserve the authored artwork's aspect ratio.
+   The board still has its own canonical dimensions for collision/touch logic. */
+#world.expanded-board {
+	background-size: cover;
+	background-position: center;
+}

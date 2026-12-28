@@ -416,6 +416,31 @@ describe("procedural construction", () => {
 		}
 	});
 
+	test("room envelopes variety progresses without shrinking sprites or losing solvability", () => {
+		const t = theme("room-envelopes");
+		const first = generateLevel(t, 1);
+		const second = generateLevel(t, 2);
+		expect(first.width).toBe(960);
+		expect(first.height).toBe(1440);
+		expect(second.width).toBe(1440);
+		expect(second.height).toBe(1440);
+		expect(generateLevel(t, 2)).toEqual(second);
+		// At a 390x450 phone viewport, the normal readable scale of width / 960
+		// makes both axes scroll rather than shrinking objects to fit the board.
+		const readableScale = 390 / 960;
+		expect(second.width * readableScale).toBeGreaterThan(390);
+		expect(second.height * readableScale).toBeGreaterThan(450);
+		const shapes = new Set<string>();
+		for (let i = 4; i <= 80; i++) {
+			const level = generateLevel(t, i);
+			shapes.add(`${level.width}x${level.height}`);
+			expect(
+				level.items.every((item) => item.size >= 70 && item.size <= 184),
+			).toBe(true);
+		}
+		expect(shapes.size).toBeGreaterThanOrEqual(8);
+	});
+
 	test("1,280 boards across five themes complete via their witness, including level 100,000", () => {
 		let heldBoards = 0;
 		let blockedBoards = 0;

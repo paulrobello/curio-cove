@@ -2,6 +2,7 @@ import "./style.css";
 import { hasPwaUpdate, applyPwaUpdate } from "./pwa.ts";
 import { createBrowserInstall, type InstallPlatform } from "./install";
 import { CloudInvite, CLOUD_INVITE_DISMISSED_KEY } from "./cloud-invite";
+import { cameraMetrics, constrainAxis } from "./camera";
 import type {
 	Appearance,
 	BoardItem,
@@ -142,10 +143,14 @@ const cloudInvite = new CloudInvite({
 let cloudSyncTimer = 0,
 	initialized = false,
 	writable = false;
+let cameraMode: "default" | "fit" | "custom" = "default";
 let zoom = 1,
 	left = 0,
 	top = 0,
 	fitScale = 1,
+	maxZoom = 3,
+	lastViewW = 0,
+	lastViewH = 0,
 	scale = 1;
 let tileNodes = new Map<string, HTMLButtonElement>(),
 	lastFocus: HTMLElement | null = null;
@@ -442,8 +447,13 @@ function resetBoard() {
 	$("pieces").replaceChildren();
 	$("world").style.width = level.width + "px";
 	$("world").style.height = level.height + "px";
+	$("world").classList.toggle(
+		"expanded-board",
+		level.width !== 960 || level.height !== 1440,
+	);
 	$("world").style.backgroundImage = `url("${asset(theme.background)}")`;
 	$("world").style.backgroundColor = theme.palette.scene;
+	cameraMode = "default";
 	zoom = 0;
 	updateViewport(true);
 }
@@ -565,8 +575,8 @@ function moveView() {
 		h = viewport.clientHeight,
 		areaW = level.width * scale,
 		areaH = level.height * scale;
-	left = areaW <= w ? (w - areaW) / 2 : clamp(left, w - areaW, 0);
-	top = areaH <= h ? (h - areaH) / 2 : clamp(top, h - areaH, 0);
+	left = constrainAxis(left, w, areaW);
+	top = constrainAxis(top, h, areaH);
 	world.style.transform = `translate(${left}px,${top}px) scale(${scale})`;
 	world.style.setProperty("--hit", 44 / scale + "px");
 	const canPan = Math.max(areaW - w, areaH - h) >= 28;
@@ -579,26 +589,42 @@ function moveView() {
 			: ico("fit") + " Pinch or tap to zoom";
 	}
 	$<HTMLButtonElement>("out").disabled = zoom <= 1.001;
-	$<HTMLButtonElement>("in").disabled = zoom >= 2.999;
+	$<HTMLButtonElement>("in").disabled = zoom >= maxZoom - 0.001;
 }
 function updateViewport(reset = false) {
 	const w = viewport.clientWidth,
 		h = viewport.clientHeight;
 	if (!w || !h) return;
-	fitScale = Math.min(w / level.width, h / level.height);
-	if (!zoom)
-		zoom = clamp(Math.max(w / level.width, h / level.height) / fitScale, 1, 3);
+	const fresh = zoom === 0 || cameraMode === "default";
+	const logicalX = lastViewW ? (lastViewW / 2 - left) / scale : level.width / 2;
+	const logicalY = lastViewH ? (lastViewH / 2 - top) / scale : level.height / 2;
+	const metrics = cameraMetrics(w, h, level.width, level.height);
+	fitScale = metrics.fitScale;
+	maxZoom = metrics.maxZoom;
+	zoom = fresh
+		? metrics.initialZoom
+		: cameraMode === "fit"
+			? 1
+			: clamp(zoom, 1, maxZoom);
 	scale = fitScale * zoom;
-	if (reset) {
+	if (reset || fresh || cameraMode === "fit") {
 		left = (w - level.width * scale) / 2;
-		top = Math.min(0, (h - level.height * scale) * 0.18);
+		top = metrics.wide
+			? (h - level.height * scale) / 2
+			: Math.min(0, (h - level.height * scale) * 0.18);
+	} else {
+		left = w / 2 - logicalX * scale;
+		top = h / 2 - logicalY * scale;
 	}
+	lastViewW = w;
+	lastViewH = h;
 	moveView();
 }
 function zoomTo(newZ: number, x: number, y: number) {
+	cameraMode = "custom";
 	let nx = (x - left) / scale,
 		ny = (y - top) / scale;
-	zoom = clamp(newZ, 1, 3);
+	zoom = clamp(newZ, 1, maxZoom);
 	scale = zoom * fitScale;
 	left = x - nx * scale;
 	top = y - ny * scale;
@@ -615,6 +641,7 @@ function frameHint(id: string) {
 		it.y * scale + top >= 35 &&
 		it.y * scale + top <= h - 35;
 	if (!oldCenterInView) {
+		cameraMode = "custom";
 		left = w / 2 - it.x * scale;
 		top = h / 2 - it.y * scale;
 		moveView();
@@ -641,7 +668,7 @@ const getPair = () => {
 	};
 };
 viewport.addEventListener("pointerdown", (e) => {
-	if (e.button !== 0) return;
+	if (e.pointerType !== "touch" && e.button !== 0) return;
 	pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 	if (pointers.size === 1) {
 		dragged = false;
@@ -684,6 +711,7 @@ window.addEventListener("pointermove", (e) => {
 				/* released */
 			}
 		}
+		cameraMode = "custom";
 		left += e.clientX - prevX;
 		top += e.clientY - prevY;
 		prevX = e.clientX;
@@ -719,6 +747,7 @@ viewport.addEventListener(
 				e.clientY - r.y,
 			);
 		} else {
+			cameraMode = "custom";
 			left -= e.shiftKey ? e.deltaY : e.deltaX;
 			top -= e.shiftKey ? 0 : e.deltaY;
 			moveView();
@@ -734,6 +763,7 @@ viewport.addEventListener("keydown", (e) => {
 		ArrowDown: [0, -55],
 	};
 	if (offsets[e.key]) {
+		cameraMode = "custom";
 		e.preventDefault();
 		left += offsets[e.key][0];
 		top += offsets[e.key][1];
@@ -753,6 +783,7 @@ viewport.addEventListener("focusin", (e) => {
 			v.y * scale + top < 30 ||
 			v.y * scale + top > h - 45
 		) {
+			cameraMode = "custom";
 			left = w / 2 - v.x * scale;
 			top = h / 2 - v.y * scale;
 			moveView();
@@ -760,13 +791,14 @@ viewport.addEventListener("focusin", (e) => {
 	}
 });
 new ResizeObserver(() => {
-	updateViewport(true);
+	updateViewport();
 }).observe(viewport);
 $("in").onclick = () =>
-	zoomTo(zoom + 0.3, viewport.clientWidth / 2, viewport.clientHeight / 2);
+	zoomTo(zoom * 1.25, viewport.clientWidth / 2, viewport.clientHeight / 2);
 $("out").onclick = () =>
-	zoomTo(zoom - 0.3, viewport.clientWidth / 2, viewport.clientHeight / 2);
+	zoomTo(zoom / 1.25, viewport.clientWidth / 2, viewport.clientHeight / 2);
 $("fit").onclick = () => {
+	cameraMode = "fit";
 	zoom = 1;
 	updateViewport(true);
 };

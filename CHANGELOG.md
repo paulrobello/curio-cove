@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.4.0] - 2026-12-27
+- New wide and tall room layouts from level two onward, with freely pannable rooms, readable zoom defaults, and a full-room Fit control.
+- Preserve existing board dimensions and deterministic, no-boost solutions.
+- Replace the collected-item audio cue with a clean satisfying click.
+
 ## [0.3.2] - 2026-12-27
 - Offer optional Google sign-in to new players for private cross-device cloud saves without requiring login to play.
 

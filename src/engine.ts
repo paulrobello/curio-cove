@@ -19,7 +19,7 @@ export const MAX_HISTORY = 20;
 
 const BOARD_WIDTH = 960;
 const BOARD_HEIGHT = 1440;
-const ENGINE_VERSION = "cc2";
+const ENGINE_VERSION = "cc3";
 const ACTIVE_BASKETS = 3;
 
 type Random = () => number;
@@ -670,7 +670,38 @@ export function hasSilhouetteOverlap(
 	);
 }
 
-function playBounds(theme: ThemeDefinition): PlayBounds {
+type Dimensions = { width: number; height: number };
+
+function boardDimensions(level: number, random: Random): Dimensions {
+	if (level === 1) return { width: BOARD_WIDTH, height: BOARD_HEIGHT };
+	// Teach horizontal exploration immediately after the first approachable
+	// room. Later, deterministic room envelopes vary independently of item,
+	// quota and witness streams rather than simply growing without bound.
+	if (level === 2) return { width: 1440, height: 1440 };
+	if (level === 3) return { width: 960, height: 1680 };
+	const standard: Dimensions[] = [
+		{ width: 960, height: 1440 },
+		{ width: 1200, height: 1440 },
+		{ width: 960, height: 1680 },
+		{ width: 1440, height: 1440 },
+		{ width: 1200, height: 1680 },
+	];
+	const expanded: Dimensions[] = [
+		{ width: 1440, height: 1440 },
+		{ width: 1200, height: 1920 },
+		{ width: 1440, height: 1800 },
+		{ width: 1680, height: 1800 },
+		{ width: 1440, height: 1920 },
+		{ width: 1680, height: 1920 },
+	];
+	return choose(random, level < 12 ? standard : [...standard, ...expanded]);
+}
+
+function playBounds(
+	theme: ThemeDefinition,
+	dimensions: Dimensions,
+): PlayBounds {
+	const { width, height } = dimensions;
 	const area = theme.playArea ?? DEFAULT_PLAY_AREA;
 	if (
 		![area.x, area.y, area.width, area.height].every(Number.isFinite) ||
@@ -680,15 +711,15 @@ function playBounds(theme: ThemeDefinition): PlayBounds {
 		area.height <= 0 ||
 		area.x + area.width > 1 + 1e-9 ||
 		area.y + area.height > 1 + 1e-9 ||
-		area.width * BOARD_WIDTH < 160 ||
-		area.height * BOARD_HEIGHT < 160
+		area.width * width < 160 ||
+		area.height * height < 160
 	)
 		throw new RangeError("Invalid theme play area.");
 	return {
-		minX: Math.ceil(area.x * BOARD_WIDTH),
-		minY: Math.ceil(area.y * BOARD_HEIGHT),
-		maxX: Math.floor((area.x + area.width) * BOARD_WIDTH),
-		maxY: Math.floor((area.y + area.height) * BOARD_HEIGHT),
+		minX: Math.ceil(area.x * width),
+		minY: Math.ceil(area.y * height),
+		maxX: Math.floor((area.x + area.width) * width),
+		maxY: Math.floor((area.y + area.height) * height),
 	};
 }
 
@@ -833,7 +864,7 @@ function layOut(
 	const total = level.items.length;
 	const areaScale = Math.sqrt(
 		((bounds.maxX - bounds.minX) * (bounds.maxY - bounds.minY)) /
-			(BOARD_WIDTH * BOARD_HEIGHT),
+			(level.width * level.height),
 	);
 	const sizeBase = clamp(104, 174, 218 - total * 1.47) * areaScale;
 	const maxSize = Math.floor(
@@ -900,19 +931,26 @@ export function generateLevel(
 	const itemRandom = seededRandom(`${seed}:sprites`);
 	const solutionRandom = seededRandom(`${seed}:witness`);
 	const layoutRandom = seededRandom(`${seed}:layout`);
+	const dimensions = boardDimensions(level, seededRandom(`${seed}:envelope`));
 	const quotas = makeQuotas(types, level, quotaRandom);
 	const definition: LevelDefinition = {
 		seed,
 		themeId: theme.id,
 		number: level,
-		width: BOARD_WIDTH,
-		height: BOARD_HEIGHT,
+		...dimensions,
 		items: makeItemPool(quotas, types, itemRandom),
 		quotas,
 		solution: [],
 	};
 	const { solution, parked } = planSolution(definition, solutionRandom);
 	definition.solution = solution;
-	layOut(definition, solution, parked, layoutRandom, playBounds(theme), types);
+	layOut(
+		definition,
+		solution,
+		parked,
+		layoutRandom,
+		playBounds(theme, dimensions),
+		types,
+	);
 	return definition;
 }

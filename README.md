@@ -25,7 +25,7 @@
 
 Tap a visible item to sort it into a matching basket. Each basket has a quota; fill it and a new basket appears. Items without an active basket go in the holding tray, which has five slots. When the correct basket opens, matching held items are sorted automatically. Clear the room to earn coins and continue.
 
-- Pan the room and pinch to zoom or use the zoom buttons.
+- Explore both horizontally and vertically as rooms grow wider and taller. Pinch to zoom, use the zoom controls, or use Fit to view the entire room.
 - Every generated room has a verified solution using the original five slots, without spending coins.
 - If you get stuck, use free undo or restart. Optional hints and extra holding slots cost in-game coins, earned by completing rooms.
 - No timers, ads, mandatory tutorials, energy bars or cutscenes. Take as long as you like.
