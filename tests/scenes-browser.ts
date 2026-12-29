@@ -131,13 +131,13 @@ for (const name of process.env.CURIO_BROWSERS?.split(",") || [
 			level = saved.level;
 		assert.equal(saved.levelNumber, 1);
 		assert(
-			level.items.length >= 40,
+			level.items.length === 80,
 			"Opening room offers a substantial search challenge",
 		);
 		assert(
 			level.items.filter((item) => item.blockedBy.length > 0).length /
 				level.items.length >=
-				0.2,
+				0.35,
 			"Opening room visibly layers overlapping objects throughout the scene",
 		);
 		assert.equal(

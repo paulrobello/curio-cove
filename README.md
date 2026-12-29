@@ -26,6 +26,7 @@
 Tap a visible item to sort it into a matching basket. Each active basket has a distinct category and shows up to three actual patterns still in the room and a quota; fill it and a new basket appears. A +number in the pattern preview means additional designs also count. Items without an active basket go in the holding tray, which has five slots. When the correct basket opens, matching held items are sorted automatically. Clear the room to earn coins and continue.
 
 - Explore both horizontally and vertically as rooms grow wider and taller. Pinch to zoom, use the zoom controls, or use Fit to view the entire room.
+- Start with 80 objects across eight categories. Some opening targets sit underneath items meant for a later basket: park those in the tray and choose which basket to finish first. Later rooms grow to 100 items.
 - Every generated room has a verified solution using the original five slots, without spending coins.
 - If you get stuck, use free undo or restart the room. Settings includes a separately confirmed New Game action. Optional hints and extra holding slots cost in-game coins, earned by completing rooms.
 - No timers, ads, mandatory tutorials, energy bars or cutscenes. Take as long as you like.

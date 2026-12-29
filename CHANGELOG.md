@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.0] - 2026-12-29
+- Start with 80 objects instead of 40, then climb to 100. Shorter and longer basket quotas give players a choice of which basket to unlock next.
+- Mix upcoming-category objects into visible layers over opening targets. The five free tray slots are enough, and every room remains untimed.
+- Pick up an existing local or cloud-saved room exactly where you left it; the harder generator takes over on the next newly created room.
+
 ## [0.8.0] - 2026-12-27
 - Increase room difficulty with more collectibles and more natural silhouette overlap across real floor and furniture surfaces.
 - Ensure active baskets never repeat a category in new rooms, making targets easier to distinguish.

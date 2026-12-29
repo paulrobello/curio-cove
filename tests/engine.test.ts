@@ -692,7 +692,7 @@ function verifySceneBoard(
 	scene: SceneDefinition,
 	theme?: ThemeDefinition,
 ): void {
-	expect(level.seed.startsWith("cc7:")).toBe(true);
+	expect(level.seed.startsWith("cc8:")).toBe(true);
 	expect(level.sceneId).toBe(scene.id);
 	expect(level.surfaces).toBeUndefined();
 	expect(
@@ -708,7 +708,7 @@ function verifySceneBoard(
 		if (!scene.zones.some((zone) => itemTouchesZone(level, item, zone, rows)))
 			throw new Error(`Item outside declared zones: ${level.seed} ${item.id}`);
 	}
-	if (level.number === 1) expect(level.items.length).toBe(40);
+	if (level.number === 1) expect(level.items.length).toBe(80);
 
 	let state = initialState(level, 0);
 	for (const id of level.solution) {
@@ -782,10 +782,10 @@ describe("natural room distribution", () => {
 					count++;
 				}
 			}
-			// Increase density and partial coverage from cc6 (about 6–13%
-			// blocked), but do not recreate cc5's almost universal clumps
+			// More deliberate unlike-category pairs and more search targets than cc7
+			// (roughly one third blocked), but not cc5's almost universal clumps
 			// or neighboring same-type items (97% and up to 54% respectively).
-			expect(crowded / count).toBeLessThan(0.72);
+			expect(crowded / count).toBeLessThan(0.78);
 			expect(totalNearest / count).toBeGreaterThan(0.69);
 			expect(matchingNeighbors / count).toBeLessThan(number <= 2 ? 0.12 : 0.22);
 			expect(totalNearestMatch / count).toBeGreaterThan(
@@ -796,8 +796,8 @@ describe("natural room distribution", () => {
 				number <= 2 ? 2.6 : 3.3,
 			);
 			// More meaningful overlap throughout the room, not buried stacks.
-			expect(partiallyBlocked / count).toBeGreaterThan(0.25);
-			expect(partiallyBlocked / count).toBeLessThan(0.48);
+			expect(partiallyBlocked / count).toBeGreaterThan(0.4);
+			expect(partiallyBlocked / count).toBeLessThan(0.55);
 		}
 	}, 20_000);
 	test("larger rooms progress in difficulty and can never activate duplicate category buckets", () => {
@@ -805,7 +805,7 @@ describe("natural room distribution", () => {
 			for (const number of [1, 2, 15, 1000, 100000]) {
 				const board = generateFromCatalog(theme, number);
 				expect(board.items.length).toBeGreaterThanOrEqual(
-					number === 1 ? 40 : number <= 2 ? 44 : number <= 15 ? 50 : 80,
+					number === 1 ? 80 : number <= 2 ? 82 : number <= 15 ? 86 : 96,
 				);
 				expect(board.items.length).toBeLessThanOrEqual(100);
 				expect(new Set(board.quotas.map((q) => q.typeId)).size).toBe(
@@ -864,6 +864,27 @@ describe("natural room distribution", () => {
 			}
 		}
 	}, 20_000);
+	test("opening search has 80 objects, varied quotas and cross-category layers", () => {
+		for (const theme of themes) {
+			const board = generateFromCatalog(theme, 1);
+			const starting = new Set(board.quotas.slice(0, 3).map((q) => q.typeId));
+			const byId = new Map(board.items.map((i) => [i.id, i]));
+			const gated = new Set(
+				board.items
+					.filter(
+						(i) =>
+							starting.has(i.typeId) &&
+							i.blockedBy.some((id) => !starting.has(byId.get(id)!.typeId)),
+					)
+					.map((i) => i.typeId),
+			);
+			expect(board.items.length).toBe(80);
+			expect(new Set(board.quotas.map((q) => q.target)).size).toBeGreaterThan(
+				1,
+			);
+			expect(gated.size).toBe(3);
+		}
+	});
 	test("available patterns cycle fairly instead of repeating accidentally", () => {
 		for (const theme of themes) {
 			for (const number of [1, 2, 15, 1000]) {
@@ -881,7 +902,7 @@ describe("natural room distribution", () => {
 				}
 			}
 		}
-	});
+	}, 20_000);
 });
 
 describe("illustrated room scenes", () => {
@@ -1057,5 +1078,5 @@ describe("illustrated room scenes", () => {
 				}
 			}
 		}
-	});
+	}, 20_000);
 });

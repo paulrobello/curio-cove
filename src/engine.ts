@@ -24,7 +24,7 @@ export const MAX_HISTORY = 20;
 const BOARD_WIDTH = 960;
 const BOARD_HEIGHT = 1440;
 const ENGINE_VERSION = "cc4";
-const SCENE_ENGINE_VERSION = "cc7";
+const SCENE_ENGINE_VERSION = "cc8";
 const ACTIVE_BASKETS = 3;
 
 type Random = () => number;
@@ -458,11 +458,19 @@ function makeQuotas(
 		// showing the same bucket twice. Legacy saves retain their own queue.
 		const available = [...types];
 		const quotaCount = Math.min(8, available.length);
-		const total =
-			40 +
-			Math.min(56, progression * 5 + (levelNumber > 7 ? (cycle % 3) * 2 : 0));
+		const total = 80 + Math.min(20, progression * 2);
 		const base = Math.floor(total / quotaCount);
-		const extra = total % quotaCount;
+		const targets = Array.from(
+			{ length: quotaCount },
+			(_, i) => base + Number(i < total % quotaCount),
+		);
+		// A small basket can unlock the next category sooner; a longer one
+		// asks for a wider search. Transfers keep the board total exact.
+		for (let i = 1; i < targets.length; i += 2) {
+			const shift = integer(random, 1, 2) * (random() < 0.5 ? 1 : -1);
+			targets[i - 1]! += shift;
+			targets[i]! -= shift;
+		}
 		return Array.from({ length: quotaCount }, (_, i) => {
 			const type = requireValue(
 				available.splice(integer(random, 0, available.length - 1), 1)[0],
@@ -471,7 +479,7 @@ function makeQuotas(
 			return {
 				id: `q${i + 1}`,
 				typeId: type.typeId,
-				target: base + Number(i < extra),
+				target: targets[i]!,
 			};
 		});
 	}
@@ -539,6 +547,21 @@ function makeItemPool(
 	return items;
 }
 
+// Pair a later-category piece with an opening basket piece. The first
+// three pairs become real, visibly overlapping layers spread across the
+// room, not arbitrary locks. Parking their tops leaves two free tray slots.
+function openingPair(level: LevelDefinition, step: number): Quota | undefined {
+	if (
+		!level.sceneId ||
+		step >= ACTIVE_BASKETS * 2 ||
+		level.quotas.length < ACTIVE_BASKETS * 2
+	)
+		return;
+	return level.quotas[
+		Math.floor(step / 2) + (step % 2 === 0 ? ACTIVE_BASKETS : 0)
+	];
+}
+
 /**
  * Construct a witness with exactly the same sorting/rotating/auto-drain
  * implementation the player uses. At selected points choose an upcoming
@@ -554,15 +577,17 @@ function planSolution(
 	const solution: string[] = [];
 	const parked = new Set<string>();
 
-	const maxPlannedHeld =
-		level.number === 1
+	const maxPlannedHeld = level.sceneId
+		? BASE_CAPACITY - 1
+		: level.number === 1
 			? 1
 			: Math.min(
 					BASE_CAPACITY - 1,
 					1 + (Math.floor(Math.log2(level.number)) % 4),
 				);
-	const overflowChance =
-		level.number === 1
+	const overflowChance = level.sceneId
+		? 0.38
+		: level.number === 1
 			? 0.12
 			: Math.min(0.46, 0.16 + Math.log2(level.number) * 0.032);
 
@@ -589,8 +614,14 @@ function planSolution(
 			nearFuture.length > 0 &&
 			state.held.length < maxPlannedHeld &&
 			random() < overflowChance;
-		const chosen = choose(random, useHolding ? nearFuture : direct);
-		if (useHolding) parked.add(chosen.id);
+		const pair = openingPair(level, solution.length);
+		const pool = pair
+			? [...direct, ...nearFuture].filter((item) => item.typeId === pair.typeId)
+			: useHolding
+				? nearFuture
+				: direct;
+		const chosen = choose(random, pool);
+		if (!categoryMatches(state, chosen.typeId)) parked.add(chosen.id);
 		solution.push(chosen.id);
 		state = performTap(level, state, chosen, byId).snapshot;
 	}
@@ -1305,10 +1336,11 @@ function sampleScenePlacement(
 	placed: readonly BoardItem[],
 	silhouettes: ReadonlyMap<string, Silhouette>,
 	random: Random,
+	preferredCover?: BoardItem,
 ): SceneCandidate {
 	// Deliberately permit more readable physical overlap with unlike items.
 	// All objects still compete over whole surfaces rather than piles.
-	const looseOverlap = random() < 0.41;
+	const looseOverlap = !!preferredCover || random() < 0.48;
 	const desiredSpacing = looseOverlap
 		? 0.8 + random() * 0.2
 		: 1.15 + random() * 0.35;
@@ -1347,10 +1379,13 @@ function sampleScenePlacement(
 				(other) =>
 					other.typeId === item.typeId && other.variant === item.variant,
 			).length;
-			const anchors = looseOverlap
-				? zone.items.filter((other) => other.typeId !== item.typeId)
-				: [];
-			for (let attempt = 0; attempt < 26; attempt++) {
+			const pairZone = preferredCover && zone.items.includes(preferredCover);
+			const anchors = pairZone
+				? [preferredCover]
+				: looseOverlap
+					? zone.items.filter((other) => other.typeId !== item.typeId)
+					: [];
+			for (let attempt = 0; attempt < (pairZone ? 96 : 26); attempt++) {
 				// Uniform random sampling without a grid or centre bias:
 				// most probes are uniformly scattered over the whole zone.
 				// A few check an unlike neighbor for a readable loose overlap.
@@ -1360,9 +1395,14 @@ function sampleScenePlacement(
 					const anchor = choose(random, anchors);
 					const angle = random() * Math.PI * 2;
 					const radius =
-						((anchor.size + probe.size) / 2) * (0.55 + random() * 0.39);
+						((anchor.size + probe.size) / 2) *
+						((pairZone ? 0.43 : 0.54) + random() * 0.38);
 					x = Math.round(anchor.x + Math.cos(angle) * radius);
 					y = Math.round(anchor.y + Math.sin(angle) * radius);
+					if (pairZone) {
+						x = clamp(b.minX, b.maxX, x);
+						y = clamp(b.minY, b.maxY, y);
+					}
 					if (x < b.minX || x > b.maxX || y < b.minY || y > b.maxY) continue;
 				}
 				const point = { ...probe, x, y };
@@ -1383,7 +1423,13 @@ function sampleScenePlacement(
 						? coveredFraction(point, rows, placed, silhouettes)
 						: 0;
 				const naturalOverlap =
-					looseOverlap && coverage > 0.075 && coverage < 0.31 ? 2.15 : 0;
+					looseOverlap && coverage > 0.075 && coverage < 0.31 ? 2.35 : 0;
+				const pairBonus =
+					pairZone &&
+					coverage <= 0.4 &&
+					coveredFraction(point, rows, [preferredCover], silhouettes) >= 0.1
+						? 20
+						: 0;
 				// Strong nearest-neighbor repulsion, especially for matching
 				// types/patterns, but saturating scores permit uneven spacing.
 				// Avoid obscured items even near the maximum room population.
@@ -1396,7 +1442,8 @@ function sampleScenePlacement(
 					Math.max(0, 2.2 - identical) * 3.2 -
 					Math.max(0, coverage - 0.3) * 16 -
 					coverage * (looseOverlap ? 0.4 : 2.3) +
-					naturalOverlap -
+					naturalOverlap +
+					pairBonus -
 					sameZone * 0.55 -
 					exactZone * 0.48 +
 					(1 - zone.items.length / Math.max(1, zone.target)) * 0.4 +
@@ -1445,6 +1492,9 @@ function layOutScene(
 			placed,
 			silhouettes,
 			random,
+			index % 2 === 1 && openingPair(level, index)
+				? placed[index - 1]
+				: undefined,
 		);
 		Object.assign(item, { x, y, size, layer: level.items.length - index });
 		const shape = rows?.length === 16 ? silhouette(item, rows) : undefined;

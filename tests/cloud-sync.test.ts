@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import priorRoom from "./fixtures/cc7-in-progress.json";
 import {
 	Conflict,
 	type Snapshot,
@@ -7,6 +8,8 @@ import {
 import { createCloudController } from "../src/cloud";
 import {
 	createLocalStore,
+	isSaveData,
+	SAVE_KEY,
 	RESET_PENDING_KEY,
 	RESET_RECOVERY_KEY,
 } from "../src/local-save";
@@ -369,4 +372,28 @@ test("pending reset survives controller reload and reauthentication; explicit cl
 	).toBe(11);
 	reopened.cloud.dispose();
 	b.cloud.dispose();
+});
+
+test("an actual v0.8 room restores across devices without rerolling or dropping earned progress", async () => {
+	const remote = server();
+	const storage = memoryStorage();
+	if (!isSaveData(priorRoom)) throw new Error("Invalid cc7 fixture");
+	storage.setItem(SAVE_KEY, JSON.stringify(priorRoom));
+	const source = device(remote, 1, false, storage);
+	const recipient = device(remote, 1);
+	try {
+		source.online(true);
+		await source.cloud.signIn();
+		await source.cloud.resolve("local");
+		await recipient.cloud.signIn();
+		await recipient.cloud.resolve("cloud");
+		expect(recipient.save).toEqual(priorRoom);
+		expect(JSON.parse(recipient.storage.getItem(SAVE_KEY) || "null")).toEqual(
+			priorRoom,
+		);
+		expect(remote.writes).toBe(1);
+	} finally {
+		source.cloud.dispose();
+		recipient.cloud.dispose();
+	}
 });
