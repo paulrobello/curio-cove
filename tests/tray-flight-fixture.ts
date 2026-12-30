@@ -1,5 +1,5 @@
-import { initialState, tapItem } from "../src/engine";
 import type { LevelDefinition, SaveData } from "../src/contracts";
+import { initialState, tapItem } from "../src/engine";
 
 /** A compact valid cc10 save: A repeated Glue request waits, finishing the
  * Scissors basket opens Backpacks (four already held), and that complete

@@ -1,15 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { initialState, tapItem, undo, buyHint } from "../src/engine";
-import { isSaveData } from "../src/local-save";
 import type {
 	BoardItem,
 	ItemTransfer,
 	LevelDefinition,
 } from "../src/contracts";
+import { buyHint, initialState, tapItem, undo } from "../src/engine";
+import { isSaveData } from "../src/local-save";
 import {
-	planSortFlights,
 	type FlightOrigin,
 	type FlightRect,
+	planSortFlights,
 } from "../src/sort-flights";
 import { trayCascadeFixture } from "./tray-flight-fixture";
 

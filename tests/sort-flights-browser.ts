@@ -2,7 +2,7 @@
  * CURIO_TEST_URL=http://127.0.0.1:4346 CURIO_BROWSERS=chromium,webkit bun tests/sort-flights-browser.ts
  */
 import assert from "node:assert/strict";
-import { chromium, webkit, type Page, type Browser } from "playwright";
+import { type Browser, chromium, type Page, webkit } from "playwright";
 import type { SaveData } from "../src/contracts";
 import { tapItem } from "../src/engine";
 import { isSaveData, SAVE_KEY } from "../src/local-save";
