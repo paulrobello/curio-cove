@@ -24,7 +24,7 @@ export const MAX_HISTORY = 20;
 const BOARD_WIDTH = 960;
 const BOARD_HEIGHT = 1440;
 const ENGINE_VERSION = "cc4";
-const SCENE_ENGINE_VERSION = "cc8";
+const SCENE_ENGINE_VERSION = "cc9";
 const ACTIVE_BASKETS = 3;
 
 type Random = () => number;
@@ -80,6 +80,7 @@ function copySnapshot(state: Snapshot): Snapshot {
 		held: [...state.held],
 		active: state.active.map((quota) => ({ ...quota })),
 		nextQuota: state.nextQuota,
+		...(state.pendingQuotas ? { pendingQuotas: [...state.pendingQuotas] } : {}),
 		sorted: state.sorted,
 		coins: state.coins,
 		capacity: state.capacity,
@@ -119,13 +120,55 @@ export function completionReward(levelNumber: number): number {
 	return 60 + Math.min(60, Math.floor(Math.log2(Math.max(1, levelNumber))) * 5);
 }
 
+export function usesSerialQuotas(level: LevelDefinition): boolean {
+	return level.seed.startsWith("cc9:");
+}
+
+function pendingBaskets(level: LevelDefinition, state: Snapshot): Quota[] {
+	if (!state.pendingQuotas) return level.quotas.slice(state.nextQuota);
+	const pending = new Set(state.pendingQuotas);
+	return level.quotas.filter((q) => pending.has(q.id));
+}
+
+// Refill every vacant basket with the earliest eligible request. If a
+// category is already open, leave that request in the queue instead of
+// duplicating it, even if the player finishes other baskets out of order.
+function refillBaskets(
+	level: LevelDefinition,
+	state: Snapshot,
+	preferredSlot = state.active.length,
+) {
+	const pending = state.pendingQuotas;
+	if (!pending) return;
+	const byId = new Map(level.quotas.map((q) => [q.id, q]));
+	while (state.active.length < ACTIVE_BASKETS && pending.length) {
+		const index = pending.findIndex((id) => {
+			const q = requireValue(byId.get(id), "Missing pending request");
+			return !categoryMatches(state, q.typeId);
+		});
+		if (index < 0) return;
+		const id = requireValue(pending.splice(index, 1)[0], "Missing basket ID");
+		state.active.splice(
+			Math.min(preferredSlot, state.active.length),
+			0,
+			activeQuota(requireValue(byId.get(id), "Missing basket quota")),
+		);
+		preferredSlot = state.active.length;
+		state.nextQuota++;
+	}
+}
+
 export function initialState(level: LevelDefinition, coins: number): GameState {
-	const active = level.quotas.slice(0, ACTIVE_BASKETS).map(activeQuota);
-	return {
+	const serial = usesSerialQuotas(level);
+	const active = serial
+		? []
+		: level.quotas.slice(0, ACTIVE_BASKETS).map(activeQuota);
+	const state: GameState = {
 		remaining: level.items.map((item) => item.id),
 		held: [],
 		active,
 		nextQuota: active.length,
+		...(serial ? { pendingQuotas: level.quotas.map((q) => q.id) } : {}),
 		sorted: 0,
 		coins: Number.isFinite(coins) ? Math.max(0, Math.floor(coins)) : 0,
 		capacity: BASE_CAPACITY,
@@ -133,6 +176,8 @@ export function initialState(level: LevelDefinition, coins: number): GameState {
 		hint: null,
 		history: [],
 	};
+	refillBaskets(level, state);
+	return state;
 }
 
 function categoryMatches(state: Snapshot, typeId: string): boolean {
@@ -164,6 +209,11 @@ function fillBasket(
 
 	if (matched.filled === matched.target) {
 		move.baskets++;
+		if (state.pendingQuotas) {
+			state.active.splice(slot, 1);
+			refillBaskets(level, state, slot);
+			return true;
+		}
 		const next = level.quotas[state.nextQuota];
 		if (next) {
 			state.active[slot] = activeQuota(next);
@@ -369,8 +419,8 @@ export function hintItem(
 	// Further alternatives are bounded for phone responsiveness. Rank tray
 	// moves by the nearest queue category; a full proof is still required.
 	const upcomingRank = (typeId: string): number => {
-		const rank = level.quotas.findIndex(
-			(quota, i) => i >= state.nextQuota && quota.typeId === typeId,
+		const rank = pendingBaskets(level, state).findIndex(
+			(quota) => quota.typeId === typeId,
 		);
 		return rank < 0 ? Infinity : rank;
 	};
@@ -453,35 +503,40 @@ function makeQuotas(
 	const progression = Math.floor(Math.log2(levelNumber));
 	const cycle = (levelNumber - 1) % 12;
 	if (sceneMode) {
-		// At most one quota per category per authored room. The existing
-		// prefix queue can rotate in any player-selected order without ever
-		// showing the same bucket twice. Legacy saves retain their own queue.
-		const available = [...types];
-		const quotaCount = Math.min(8, available.length);
 		const total = 80 + Math.min(20, progression * 2);
-		const base = Math.floor(total / quotaCount);
-		const targets = Array.from(
-			{ length: quotaCount },
-			(_, i) => base + Number(i < total % quotaCount),
+		// Use exclusively 4- and 5-item requests. Every total in 80..100
+		// can be composed exactly without a tiny tail request.
+		const quotaCount = clamp(
+			Math.ceil(total / 5),
+			Math.floor(total / 4),
+			Math.round(total / 4.5),
 		);
-		// A small basket can unlock the next category sooner; a longer one
-		// asks for a wider search. Transfers keep the board total exact.
-		for (let i = 1; i < targets.length; i += 2) {
-			const shift = integer(random, 1, 2) * (random() < 0.5 ? 1 : -1);
-			targets[i - 1]! += shift;
-			targets[i]! -= shift;
-		}
-		return Array.from({ length: quotaCount }, (_, i) => {
-			const type = requireValue(
-				available.splice(integer(random, 0, available.length - 1), 1)[0],
-				"Missing unique category.",
+		const sizes = Array.from({ length: quotaCount }, (_, i) =>
+			i < total - 4 * quotaCount ? 5 : 4,
+		);
+		const availableTypes = [...types];
+		const quotas: Quota[] = [];
+		for (let i = 0; i < quotaCount; i++) {
+			if (!availableTypes.length) availableTypes.push(...types);
+			// Shuffle each full round of categories; defer consecutive repeats
+			// where an alternative exists. Refilling additionally forbids
+			// duplicate active categories regardless of player order.
+			const recent = new Set(
+				quotas.slice(-Math.min(types.length - 1, 3)).map((q) => q.typeId),
 			);
-			return {
+			const eligible = availableTypes.filter((t) => !recent.has(t.typeId));
+			const type = choose(random, eligible.length ? eligible : availableTypes);
+			availableTypes.splice(availableTypes.indexOf(type), 1);
+			quotas.push({
 				id: `q${i + 1}`,
 				typeId: type.typeId,
-				target: targets[i]!,
-			};
-		});
+				target: requireValue(
+					sizes.splice(integer(random, 0, sizes.length - 1), 1)[0],
+					"Missing basket size",
+				),
+			});
+		}
+		return quotas;
 	}
 	const quotaCount = Math.min(
 		20,
@@ -554,7 +609,10 @@ function openingPair(level: LevelDefinition, step: number): Quota | undefined {
 	if (
 		!level.sceneId ||
 		step >= ACTIVE_BASKETS * 2 ||
-		level.quotas.length < ACTIVE_BASKETS * 2
+		level.quotas.length < ACTIVE_BASKETS * 2 ||
+		new Set(level.quotas.slice(0, ACTIVE_BASKETS * 2).map((q) => q.typeId))
+			.size <
+			ACTIVE_BASKETS * 2
 	)
 		return;
 	return level.quotas[
@@ -595,8 +653,13 @@ function planSolution(
 		const direct: BoardItem[] = [];
 		const nearFuture: BoardItem[] = [];
 		const upcoming = new Set(
-			level.quotas
-				.slice(state.nextQuota, state.nextQuota + 3)
+			(state.pendingQuotas
+				? pendingBaskets(level, state).filter(
+						(q) => !categoryMatches(state, q.typeId),
+					)
+				: level.quotas.slice(state.nextQuota)
+			)
+				.slice(0, 3)
 				.map((quota) => quota.typeId),
 		);
 
@@ -821,6 +884,7 @@ function scenePlan(
 	scene: SceneDefinition,
 	total: number,
 	level: number,
+	expansion = 1,
 ): ScenePlan | undefined {
 	const sizeBase = clamp(104, 154, 172 - total * 0.55);
 	const fraction = scene.zones.reduce(
@@ -832,14 +896,16 @@ function scenePlan(
 	// Scale the illustration, never distort its aspect. Keep the item
 	// logical size independently readable as busier rooms gain scroll area.
 	const densityShort = Math.sqrt(
-		(total * sizeBase ** 2 * 1.27) / (Math.max(0.035, fraction) * ratio),
+		(total * sizeBase ** 2 * 1.52) / (Math.max(0.035, fraction) * ratio),
 	);
 	const hasContact = scene.zones.some((zone) => zone.contact);
 	const progressShort =
 		(hasContact ? 1488 : 960) + Math.min(420, Math.log2(level) * 44);
 	const short =
-		Math.ceil(clamp(960, 2600, Math.max(densityShort, progressShort)) / 16) *
-		16;
+		Math.ceil(
+			(clamp(960, 2600, Math.max(densityShort, progressShort)) * expansion) /
+				16,
+		) * 16;
 	const dimensions = logicalSceneDimensions(scene, short);
 	const zones = scene.zones.flatMap((zone): PlacementZone[] => {
 		const bounds = {
@@ -869,7 +935,14 @@ function scenePlan(
 				? Math.max(h, sizeBase * 1.2)
 				: Math.max(sizeBase * 0.5, h - sizeBase * 0.65));
 		return [
-			{ bounds, contact: zone.contact === true, area, items: [], target: 0 },
+			{
+				bounds,
+				contact: zone.contact === true,
+				area,
+				items: [],
+				target: 0,
+				kind: zone.kind,
+			},
 		];
 	});
 	if (!zones.length) return;
@@ -1255,6 +1328,106 @@ function surfacesForPiles(
 	return surfaces;
 }
 
+/** Category scales are art-direction proportions, not physical dimensions.
+ * A notebook, dress-like towel, instrument or suitcase can dominate the
+ * room; a button, key or eraser remains a readable small collectible.
+ * Variation inside the category keeps different designs from reading as
+ * repeated stamps. The 80px floor and no-booster witness still apply. */
+const OBJECT_SCALE: Readonly<Record<string, number>> = {
+	crayon: 1.12,
+	glue: 1.05,
+	scissors: 1.48,
+	ruler: 1.8,
+	notebook: 2.02,
+	eraser: 0.76,
+	apple: 1.3,
+	bell: 0.95,
+	key: 0.86,
+	shell: 0.99,
+	cup: 1.36,
+	watch: 0.86,
+	spool: 0.92,
+	button: 0.72,
+	perfume: 1.06,
+	spectacles: 1.55,
+	yarn: 1.56,
+	palette: 1.82,
+	brush: 1.39,
+	tape: 1.28,
+	bow: 1.25,
+	pin: 0.74,
+	sunglasses: 1.35,
+	hat: 2.0,
+	sandal: 1.85,
+	sunscreen: 1.2,
+	bottle: 1.35,
+	towel: 2.18,
+	ball: 1.72,
+	melon: 1.64,
+	croissant: 1.27,
+	cupcake: 1.1,
+	macaron: 0.75,
+	pretzel: 1.33,
+	whisk: 1.72,
+	"rolling-pin": 2.05,
+	mitt: 1.91,
+	strawberry: 0.86,
+	"toy-car": 1.47,
+	"spinning-top": 0.94,
+	"toy-plane": 1.91,
+	teddy: 2.1,
+	"rubber-duck": 1.35,
+	dice: 0.75,
+	robot: 1.8,
+	jigsaw: 0.92,
+	mug: 1.36,
+	teapot: 1.91,
+	tomato: 0.94,
+	pasta: 1.25,
+	timer: 1.0,
+	colander: 2.0,
+	ladle: 1.8,
+	"cutting-board": 2.1,
+	succulent: 1.35,
+	trowel: 1.48,
+	"watering-can": 2.1,
+	"garden-glove": 1.69,
+	daisy: 1.18,
+	mister: 1.33,
+	secateurs: 1.4,
+	"seed-packet": 1.1,
+	suitcase: 2.42,
+	umbrella: 2.18,
+	passport: 1.1,
+	camera: 1.28,
+	headphones: 1.64,
+	pillow: 2.06,
+	magnet: 0.76,
+	map: 1.9,
+	gift: 1.95,
+	bauble: 1.01,
+	cane: 1.44,
+	candle: 1.24,
+	cookie: 0.92,
+	mitten: 1.54,
+	star: 1.15,
+	guitar: 2.35,
+	mic: 1.12,
+	keys: 1.7,
+	pedal: 1.29,
+	drum: 2.22,
+	record: 1.88,
+	cassette: 0.95,
+};
+
+function authoredSize(item: BoardItem, base: number, random: Random): number {
+	const factor = OBJECT_SCALE[item.typeId] ?? 1.25;
+	// Independent within-category size variance, with occasional oversized
+	// versions like a thick notebook or particularly large gift.
+	const variation = 0.81 + random() * 0.42;
+	return clamp(86, 380, Math.round(base * factor * variation));
+}
+
 // Upright objects look suspended when tilted like loose stationery.
 const UPRIGHT_TYPES = new Set([
 	"bottle",
@@ -1277,6 +1450,7 @@ const UPRIGHT_TYPES = new Set([
 ]);
 
 type PlacementZone = {
+	kind: SceneDefinition["zones"][number]["kind"];
 	bounds: PlayBounds;
 	contact: boolean;
 	area: number;
@@ -1328,6 +1502,8 @@ function sceneCenterBounds(
 	return result;
 }
 
+class ScenePlacementError extends Error {}
+
 function sampleScenePlacement(
 	plan: ScenePlan,
 	item: BoardItem,
@@ -1337,13 +1513,14 @@ function sampleScenePlacement(
 	silhouettes: ReadonlyMap<string, Silhouette>,
 	random: Random,
 	preferredCover?: BoardItem,
+	fallback = false,
 ): SceneCandidate {
 	// Deliberately permit more readable physical overlap with unlike items.
 	// All objects still compete over whole surfaces rather than piles.
-	const looseOverlap = !!preferredCover || random() < 0.48;
+	const looseOverlap = !!preferredCover || random() < 0.55;
 	const desiredSpacing = looseOverlap
-		? 0.8 + random() * 0.2
-		: 1.15 + random() * 0.35;
+		? 0.65 + random() * 0.32
+		: 1.1 + random() * 0.5;
 	let best: SceneCandidate | undefined;
 	// A target is a soft quota, not a reason to bury an item on a busy
 	// shelf. Revisit otherwise-full zones when all allocated candidates
@@ -1358,12 +1535,15 @@ function sampleScenePlacement(
 				(Math.min(width, zone.contact ? Infinity : height) / 2 - 9) /
 					Math.SQRT1_2,
 			);
-			const size = Math.min(
-				zone.contact
-					? Math.max(80, Math.round(desiredSize * 0.86))
-					: desiredSize,
-				maxSize,
+			// Perspective and furniture capacity affect apparent scale, but
+			// never flatten large objects into the size of tiny trinkets.
+			const depth =
+				(zone.bounds.minY + zone.bounds.maxY) / (2 * plan.dimensions.height);
+			const targetSize = Math.max(
+				80,
+				Math.round(desiredSize * (0.88 + depth * 0.19)),
 			);
+			const size = Math.min(targetSize, maxSize);
 			if (size < 80) continue;
 			let probe = { ...item, size };
 			let b = sceneCenterBounds(plan.dimensions, zone, probe, rows);
@@ -1385,7 +1565,11 @@ function sampleScenePlacement(
 				: looseOverlap
 					? zone.items.filter((other) => other.typeId !== item.typeId)
 					: [];
-			for (let attempt = 0; attempt < (pairZone ? 96 : 26); attempt++) {
+			for (
+				let attempt = 0;
+				attempt < (pairZone ? 96 : fallback ? 110 : 34);
+				attempt++
+			) {
 				// Uniform random sampling without a grid or centre bias:
 				// most probes are uniformly scattered over the whole zone.
 				// A few check an unlike neighbor for a readable loose overlap.
@@ -1407,15 +1591,35 @@ function sampleScenePlacement(
 				}
 				const point = { ...probe, x, y };
 				let nearest = Infinity;
+				let neighborhood = 0;
 				let matching = Infinity;
 				let identical = Infinity;
+				let categoryWorld = Infinity,
+					identicalWorld = Infinity;
+				const sceneShort = Math.min(
+					plan.dimensions.width,
+					plan.dimensions.height,
+				);
 				for (const other of placed) {
 					const d = distance(point, other) / ((point.size + other.size) / 2);
 					nearest = Math.min(nearest, d);
+					// Repel from already dense local patches using the absolute
+					// scene scale rather than the object's tiny/huge square.
+					const local = distance(point, other) / (plan.sizeBase * 2.8);
+					neighborhood += Math.max(0, 1 - local);
 					if (other.typeId === point.typeId) {
-						matching = Math.min(matching, d);
-						if (other.variant === point.variant)
-							identical = Math.min(identical, d);
+						// Spread like categories by world distance even if they
+						// happen to be small. Relative spacing alone clusters buttons.
+						const categoryDistance =
+							distance(point, other) /
+							Math.max(plan.sizeBase * 1.12, (point.size + other.size) / 2);
+						matching = Math.min(matching, categoryDistance);
+						const absolute = distance(point, other) / sceneShort;
+						categoryWorld = Math.min(categoryWorld, absolute);
+						if (other.variant === point.variant) {
+							identical = Math.min(identical, categoryDistance);
+							identicalWorld = Math.min(identicalWorld, absolute);
+						}
 					}
 				}
 				const coverage =
@@ -1423,7 +1627,7 @@ function sampleScenePlacement(
 						? coveredFraction(point, rows, placed, silhouettes)
 						: 0;
 				const naturalOverlap =
-					looseOverlap && coverage > 0.075 && coverage < 0.31 ? 2.35 : 0;
+					looseOverlap && coverage > 0.08 && coverage < 0.34 ? 2.6 : 0;
 				const pairBonus =
 					pairZone &&
 					coverage <= 0.4 &&
@@ -1437,15 +1641,21 @@ function sampleScenePlacement(
 					Math.min(nearest, desiredSpacing) * 2.6 -
 					Math.max(0, 0.6 - nearest) * 5.5 +
 					Math.min(matching, 3.8) * 0.6 -
-					Math.max(0, 1.75 - matching) * 5.2 +
+					Math.max(0, 1.9 - matching) * 9.0 +
 					Math.min(identical, 4.6) * 0.22 -
-					Math.max(0, 2.2 - identical) * 3.2 -
+					Math.max(0, 2.3 - identical) * 6.0 -
+					Math.max(0, 0.115 - categoryWorld) * 105 -
+					Math.max(0, 0.135 - identicalWorld) * 120 -
 					Math.max(0, coverage - 0.3) * 16 -
 					coverage * (looseOverlap ? 0.4 : 2.3) +
 					naturalOverlap +
 					pairBonus -
-					sameZone * 0.55 -
-					exactZone * 0.48 +
+					sameZone * 0.9 -
+					exactZone * 0.74 -
+					(1 - probe.size / targetSize) * 10 -
+					neighborhood * 0.85 -
+					(zone.contact ? Math.max(0, desiredSize / plan.sizeBase - 1.45) : 0) *
+						1.8 +
 					(1 - zone.items.length / Math.max(1, zone.target)) * 0.4 +
 					(zone.items.length === 0 ? 0.26 : 0) +
 					random() * 0.34;
@@ -1460,7 +1670,24 @@ function sampleScenePlacement(
 			}
 		}
 	}
-	return requireValue(best, "No legal sprite position on an authored surface.");
+	if (!best || best.coverage > 0.4) {
+		if (!fallback)
+			return sampleScenePlacement(
+				plan,
+				item,
+				Math.max(80, Math.round(desiredSize * 0.8)),
+				rows,
+				placed,
+				silhouettes,
+				random,
+				preferredCover,
+				true,
+			);
+		throw new ScenePlacementError(
+			"No readable sprite position on an authored surface.",
+		);
+	}
+	return best;
 }
 
 function layOutScene(
@@ -1479,7 +1706,7 @@ function layOutScene(
 			byId.get(solution[index]!),
 			"Unknown witness item.",
 		);
-		const desiredSize = Math.round(plan.sizeBase * (0.88 + random() * 0.24));
+		const desiredSize = authoredSize(item, plan.sizeBase, random);
 		const tilt = UPRIGHT_TYPES.has(item.typeId) ? 12 : 38;
 		item.angle = integer(random, -tilt, tilt);
 		const path = typeMap.get(item.typeId)?.variants[item.variant];
@@ -1670,7 +1897,29 @@ export function generateLevel(
 	const bounds = plan
 		? { minX: 0, minY: 0, maxX: dimensions.width, maxY: dimensions.height }
 		: playBounds(theme, dimensions);
-	if (plan) layOutScene(definition, solution, layoutRandom, types, plan);
-	else layOut(definition, solution, parked, layoutRandom, bounds, types);
+	if (plan) {
+		const scene = plan.scene;
+		// Never return a buried sprite to force density. On an unusually
+		// crowded authored surface, retry deterministically with more room.
+		for (const expansion of [1, 1.18, 1.4, 1.68]) {
+			if (expansion !== 1)
+				plan = scenePlan(scene, definition.items.length, level, expansion);
+			if (!plan) throw new Error("Missing readable scene.");
+			Object.assign(definition, plan.dimensions);
+			try {
+				layOutScene(
+					definition,
+					solution,
+					seededRandom(`${seed}:layout`),
+					types,
+					plan,
+				);
+				return definition;
+			} catch (error) {
+				if (!(error instanceof ScenePlacementError) || expansion === 1.68)
+					throw error;
+			}
+		}
+	} else layOut(definition, solution, parked, layoutRandom, bounds, types);
 	return definition;
 }

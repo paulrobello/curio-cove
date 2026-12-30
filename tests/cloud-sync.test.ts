@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
 import priorRoom from "./fixtures/cc7-in-progress.json";
+import priorCc8 from "./fixtures/cc8-in-progress.json";
+import { generateLevel, initialState, tapItem } from "../src/engine";
+import { themes } from "../src/themes";
 import {
 	Conflict,
 	type Snapshot,
@@ -374,26 +377,41 @@ test("pending reset survives controller reload and reauthentication; explicit cl
 	b.cloud.dispose();
 });
 
-test("an actual v0.8 room restores across devices without rerolling or dropping earned progress", async () => {
-	const remote = server();
-	const storage = memoryStorage();
-	if (!isSaveData(priorRoom)) throw new Error("Invalid cc7 fixture");
-	storage.setItem(SAVE_KEY, JSON.stringify(priorRoom));
-	const source = device(remote, 1, false, storage);
-	const recipient = device(remote, 1);
-	try {
-		source.online(true);
-		await source.cloud.signIn();
-		await source.cloud.resolve("local");
-		await recipient.cloud.signIn();
-		await recipient.cloud.resolve("cloud");
-		expect(recipient.save).toEqual(priorRoom);
-		expect(JSON.parse(recipient.storage.getItem(SAVE_KEY) || "null")).toEqual(
-			priorRoom,
-		);
-		expect(remote.writes).toBe(1);
-	} finally {
-		source.cloud.dispose();
-		recipient.cloud.dispose();
+test("actual prior rooms and a partially filled serial request queue restore exactly across devices", async () => {
+	const level = generateLevel(themes[0], 1);
+	let state = initialState(level, 200);
+	for (const id of level.solution.slice(0, 35))
+		state = tapItem(level, state, id).state;
+	const serialSave = {
+		version: 1,
+		levelNumber: 1,
+		themeId: level.themeId,
+		coins: state.coins,
+		level,
+		state,
+		preferences: { appearance: "dark", musicVolume: 0.22, sfxVolume: 0.8 },
+	};
+	for (const candidate of [priorRoom, priorCc8, serialSave]) {
+		const remote = server();
+		const storage = memoryStorage();
+		if (!isSaveData(candidate)) throw new Error("Invalid save fixture");
+		storage.setItem(SAVE_KEY, JSON.stringify(candidate));
+		const source = device(remote, 1, false, storage);
+		const recipient = device(remote, 1);
+		try {
+			source.online(true);
+			await source.cloud.signIn();
+			await source.cloud.resolve("local");
+			await recipient.cloud.signIn();
+			await recipient.cloud.resolve("cloud");
+			expect(recipient.save).toEqual(candidate);
+			expect(JSON.parse(recipient.storage.getItem(SAVE_KEY) || "null")).toEqual(
+				candidate,
+			);
+			expect(remote.writes).toBe(1);
+		} finally {
+			source.cloud.dispose();
+			recipient.cloud.dispose();
+		}
 	}
 });

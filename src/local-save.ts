@@ -211,6 +211,11 @@ export function isLevelDefinition(value: unknown): value is LevelDefinition {
 		!value.quotas.every(quota)
 	)
 		return false;
+	if (
+		value.seed.startsWith("cc9:") &&
+		value.quotas.some((q) => q.target < 4 || q.target > 5)
+	)
+		return false;
 	const items = value.items as BoardItem[],
 		quotas = value.quotas as Quota[];
 	if (
@@ -260,6 +265,8 @@ function validSnapshot(
 		"completed",
 		"hint",
 	];
+	const serial = level.seed.startsWith("cc9:");
+	if (serial) fields.push("pendingQuotas");
 	if (current) fields.push("history");
 	if (
 		!exact(value, fields) ||
@@ -288,9 +295,37 @@ function validSnapshot(
 	)
 		return false;
 	if (value.completed !== (value.sorted === all.size)) return false;
-	const usedQuotas = new Map(
-		level.quotas.slice(0, value.nextQuota).map((q) => [q.id, q]),
-	);
+	let opened = level.quotas.slice(0, value.nextQuota);
+	if (serial) {
+		if (
+			!ids(value.pendingQuotas, MAX_ITEMS) ||
+			value.pendingQuotas.length !== level.quotas.length - value.nextQuota
+		)
+			return false;
+		const pending = new Set(value.pendingQuotas);
+		const queued = level.quotas.filter((q) => pending.has(q.id));
+		if (
+			queued.length !== value.pendingQuotas.length ||
+			queued.some((q, i) => q.id !== (value.pendingQuotas as string[])[i])
+		)
+			return false;
+		opened = level.quotas.filter((q) => !pending.has(q.id));
+		const activeTypes = new Set(value.active.map((q) => q.typeId));
+		if (
+			activeTypes.size !== value.active.length ||
+			(value.active.length < 3 &&
+				queued.some((q) => !activeTypes.has(q.typeId))) ||
+			value.held.some((id) => activeTypes.has(all.get(id) || ""))
+		)
+			return false;
+		// Requests of one category must open serially in their original order.
+		const waitingTypes = new Set<string>();
+		for (const q of level.quotas) {
+			if (pending.has(q.id)) waitingTypes.add(q.typeId);
+			else if (waitingTypes.has(q.typeId)) return false;
+		}
+	}
+	const usedQuotas = new Map(opened.map((q) => [q.id, q]));
 	const active = new Map<string, ActiveQuota>();
 	for (const q of value.active) {
 		const original = usedQuotas.get(q.id);
@@ -303,6 +338,14 @@ function validSnapshot(
 			return false;
 		active.set(q.id, q);
 	}
+	if (serial) {
+		const stillOpenTypes = new Set<string>();
+		for (const q of opened) {
+			if (stillOpenTypes.has(q.typeId)) return false;
+			if (active.has(q.id)) stillOpenTypes.add(q.typeId);
+		}
+	}
+
 	// Fulfilled quota counts must account for each removed (sorted) item exactly,
 	// rather than trusting a client-provided score or quota index independently.
 	const sorted = new Map<string, number>();

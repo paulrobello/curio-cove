@@ -69,9 +69,17 @@
       {
         "id": "floor-foreground",
         "x": 0.032228,
-        "y": 0.594613,
+        "y": 0.57,
         "width": 0.932781,
-        "height": 0.380525,
+        "height": 0.405138,
+        "kind": "floor"
+      },
+      {
+        "id": "floor-aisle",
+        "x": 0.441,
+        "y": 0.348,
+        "width": 0.104,
+        "height": 0.222,
         "kind": "floor"
       }
     ]
@@ -140,7 +148,7 @@
         "x": 0.4375,
         "y": 0.35625,
         "width": 0.28875,
-        "height": 0.39375,
+        "height": 0.60875,
         "kind": "floor"
       },
       {
@@ -149,6 +157,14 @@
         "y": 0.805,
         "width": 0.94125,
         "height": 0.17125,
+        "kind": "floor"
+      },
+      {
+        "id": "floor-front-left",
+        "x": 0.03125,
+        "y": 0.752,
+        "width": 0.85625,
+        "height": 0.22425,
         "kind": "floor"
       }
     ]
@@ -404,7 +420,7 @@
         "x": 0.02941,
         "y": 0.38842,
         "width": 0.52941,
-        "height": 0.10169,
+        "height": 0.28158,
         "kind": "floor"
       },
       {

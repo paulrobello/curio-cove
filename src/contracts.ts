@@ -40,6 +40,8 @@ export interface LevelDefinition {
 }
 export interface Snapshot {
   remaining: string[]; held: string[]; active: ActiveQuota[]; nextQuota: number;
+  // cc9: pending quota IDs in original schedule order, excluding every opened basket.
+  pendingQuotas?: string[];
   sorted: number; coins: number; capacity: number; completed: boolean; hint: string | null;
 }
 export interface GameState extends Snapshot { history: Snapshot[] }

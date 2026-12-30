@@ -23,10 +23,10 @@
 
 ## How to play
 
-Tap a visible item to sort it into a matching basket. Each active basket has a distinct category and shows up to three actual patterns still in the room and a quota; fill it and a new basket appears. A +number in the pattern preview means additional designs also count. Items without an active basket go in the holding tray, which has five slots. When the correct basket opens, matching held items are sorted automatically. Clear the room to earn coins and continue.
+Tap a visible item to sort it into a matching basket. Each active basket requests four or five items in new rooms and shows up to three actual patterns still in the room. Fill it and a new basket appears. Categories can return in later baskets but never appear simultaneously. A +number in the pattern preview means additional designs also count. Items without an active basket go in the holding tray, which has five slots. When the correct basket opens, matching held items are sorted automatically. Clear the room to earn coins and continue.
 
 - Explore both horizontally and vertically as rooms grow wider and taller. Pinch to zoom, use the zoom controls, or use Fit to view the entire room.
-- Start with 80 objects across eight categories. Some opening targets sit underneath items meant for a later basket: park those in the tray and choose which basket to finish first. Later rooms grow to 100 items.
+- Start with 80 differently sized objects across eight categories. Large and small objects are naturally layered on furniture and floor; some targets sit under items meant for later baskets. Park those in the tray and choose which basket to finish first. Later rooms grow to 100 items.
 - Every generated room has a verified solution using the original five slots, without spending coins.
 - If you get stuck, use free undo or restart the room. Settings includes a separately confirmed New Game action. Optional hints and extra holding slots cost in-game coins, earned by completing rooms.
 - No timers, ads, mandatory tutorials, energy bars or cutscenes. Take as long as you like.
@@ -56,6 +56,8 @@ Requires [Bun](https://bun.sh/) and Git.
 bun install --frozen-lockfile
 make dev
 make checkall-ci
+# Optional comprehensive authored-room release audit (2,002 rooms):
+bun scripts/audit-scenes.ts
 ```
 
 The development server runs on loopback. Production hosting builds the static site for GitHub Pages; configure only the public game-save origin/database in the build environment (see `.env.example`). Never put OAuth secrets or administrative credentials in the client repository.

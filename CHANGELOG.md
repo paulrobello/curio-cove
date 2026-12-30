@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.10.0] - 2026-12-29
+- New rooms still start at 80 objects, with distinctly scaled category-specific collectibles, more natural depth and partial layers across actual furniture and open floor.
+- Every new basket requests four or five items; categories return in later batches rather than requiring the entire category at once. No two active baskets request the same item—even if the player finishes requests out of order.
+- Exact existing rooms, wallet, account and preferences are preserved. Harder new layouts begin with the next newly created room.
+
 ## [0.9.0] - 2026-12-29
 - Start with 80 objects instead of 40, then climb to 100. Shorter and longer basket quotas give players a choice of which basket to unlock next.
 - Mix upcoming-category objects into visible layers over opening targets. The five free tray slots are enough, and every room remains untimed.

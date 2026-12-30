@@ -692,7 +692,7 @@ function verifySceneBoard(
 	scene: SceneDefinition,
 	theme?: ThemeDefinition,
 ): void {
-	expect(level.seed.startsWith("cc8:")).toBe(true);
+	expect(level.seed.startsWith("cc9:")).toBe(true);
 	expect(level.sceneId).toBe(scene.id);
 	expect(level.surfaces).toBeUndefined();
 	expect(
@@ -782,22 +782,17 @@ describe("natural room distribution", () => {
 					count++;
 				}
 			}
-			// More deliberate unlike-category pairs and more search targets than cc7
-			// (roughly one third blocked), but not cc5's almost universal clumps
-			// or neighboring same-type items (97% and up to 54% respectively).
-			expect(crowded / count).toBeLessThan(0.78);
-			expect(totalNearest / count).toBeGreaterThan(0.69);
-			expect(matchingNeighbors / count).toBeLessThan(number <= 2 ? 0.12 : 0.22);
-			expect(totalNearestMatch / count).toBeGreaterThan(
-				number <= 2 ? 2.7 : 2.5,
-			);
-			expect(identicalNeighbors / count).toBeLessThan(0.08);
-			expect(categoryZones / categories).toBeGreaterThan(
-				number <= 2 ? 2.6 : 3.3,
-			);
-			// More meaningful overlap throughout the room, not buried stacks.
-			expect(partiallyBlocked / count).toBeGreaterThan(0.4);
-			expect(partiallyBlocked / count).toBeLessThan(0.55);
+			// Clutter is intentionally denser. Big objects may have a small
+			// center-to-center ratio while still showing most of both shapes.
+			// Keep a meaningful spread of matching types and variants.
+			expect(crowded / count).toBeLessThan(0.95);
+			expect(totalNearest / count).toBeGreaterThan(0.51);
+			expect(matchingNeighbors / count).toBeLessThan(0.23);
+			expect(totalNearestMatch / count).toBeGreaterThan(2.6);
+			expect(identicalNeighbors / count).toBeLessThan(0.16);
+			expect(categoryZones / categories).toBeGreaterThan(3.3);
+			expect(partiallyBlocked / count).toBeGreaterThan(0.54);
+			expect(partiallyBlocked / count).toBeLessThan(0.73);
 		}
 	}, 20_000);
 	test("larger rooms progress in difficulty and can never activate duplicate category buckets", () => {
@@ -808,9 +803,14 @@ describe("natural room distribution", () => {
 					number === 1 ? 80 : number <= 2 ? 82 : number <= 15 ? 86 : 96,
 				);
 				expect(board.items.length).toBeLessThanOrEqual(100);
-				expect(new Set(board.quotas.map((q) => q.typeId)).size).toBe(
-					board.quotas.length,
+				expect(board.quotas.length).toBeGreaterThanOrEqual(16);
+				expect(board.quotas.every((q) => q.target >= 4 && q.target <= 5)).toBe(
+					true,
 				);
+				expect(new Set(board.quotas.map((q) => q.typeId)).size).toBe(
+					theme.items.length,
+				);
+				expect(board.quotas.length).toBeGreaterThan(theme.items.length);
 				const verifyUnique = (state: GameState) => {
 					expect(new Set(state.active.map((q) => q.typeId)).size).toBe(
 						state.active.length,
@@ -864,6 +864,81 @@ describe("natural room distribution", () => {
 			}
 		}
 	}, 20_000);
+	test("repeated requests wait behind active categories, even when one basket is ignored and held items cascade", () => {
+		const order = ["a", "b", "c", "a", "d", "a", "c"];
+		const quotas = order.map((typeId, i) => ({
+			id: `q${i + 1}`,
+			typeId,
+			target: 4,
+		}));
+		const items = quotas.flatMap((q) =>
+			Array.from({ length: 4 }, (_, i) => boardItem(`${q.id}-${i}`, q.typeId)),
+		);
+		const level: LevelDefinition = {
+			...handLevel(),
+			seed: "cc9:serial:1",
+			items,
+			quotas,
+			solution: items.map((i) => i.id),
+		};
+		let state = initialState(level, 77);
+		const save = () => ({
+			version: 1 as const,
+			levelNumber: level.number,
+			themeId: level.themeId,
+			coins: state.coins,
+			level,
+			state,
+			preferences: {
+				appearance: "auto" as const,
+				musicVolume: 0,
+				sfxVolume: 0,
+			},
+		});
+		const take = (typeId: string, n: number) => {
+			for (let i = 0; i < n; i++) {
+				const it = level.items.find(
+					(x) => x.typeId === typeId && state.remaining.includes(x.id),
+				);
+				if (!it) throw Error("Missing test item");
+				const prior = state;
+				const result = tapItem(level, state, it.id);
+				expect(result.accepted).toBe(true);
+				state = result.state;
+				expect(new Set(state.active.map((q) => q.typeId)).size).toBe(
+					state.active.length,
+				);
+				expect(isSaveData(save())).toBe(true);
+				expect(undo(state)).toEqual({
+					...prior,
+					history: prior.history.slice(-(MAX_HISTORY - 1)),
+				});
+				const restored: unknown = JSON.parse(JSON.stringify(save()));
+				if (!isSaveData(restored)) throw Error("Save rejected");
+				state = restored.state;
+			}
+		};
+		const tampered = structuredClone(save());
+		tampered.state.pendingQuotas?.push("q4");
+		expect(isSaveData(tampered)).toBe(false);
+		const outOfOrder = structuredClone(save());
+		outOfOrder.state.pendingQuotas?.reverse();
+		expect(isSaveData(outOfOrder)).toBe(false);
+
+		take("d", 4); // Park four items for the next distinct request.
+		expect(state.held.length).toBe(4);
+		take("b", 4); // q4 is another A; skip it and open D, which cascades.
+		expect(state.held).toEqual([]);
+		expect(state.active.map((q) => q.id)).toEqual(["q1", "q3"]);
+		expect(state.pendingQuotas).toEqual(["q4", "q6", "q7"]);
+		take("c", 8); // C can rotate into its own request while A is still open.
+		expect(state.active.map((q) => q.id)).toEqual(["q1"]);
+		expect(state.pendingQuotas).toEqual(["q4", "q6"]);
+		take("a", 12);
+		expect(state.completed).toBe(true);
+		expect(state.pendingQuotas).toEqual([]);
+		expect(state.coins).toBe(77 + completionReward(1));
+	});
 	test("opening search has 80 objects, varied quotas and cross-category layers", () => {
 		for (const theme of themes) {
 			const board = generateFromCatalog(theme, 1);
@@ -883,6 +958,12 @@ describe("natural room distribution", () => {
 				1,
 			);
 			expect(gated.size).toBe(3);
+			const sizes = board.items.map((i) => i.size).sort((a, b) => a - b);
+			expect(sizes.at(-1)! / sizes[0]!).toBeGreaterThan(2.25);
+			expect(sizes[60]! / sizes[20]!).toBeGreaterThan(1.35);
+			expect(
+				board.items.filter((i) => i.blockedBy.length > 1).length,
+			).toBeGreaterThan(1);
 		}
 	});
 	test("available patterns cycle fairly instead of repeating accidentally", () => {
