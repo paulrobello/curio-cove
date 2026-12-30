@@ -1,4 +1,5 @@
 import type { SceneDefinition, SceneZone } from "./contracts";
+import { simplePolygon } from "./scene-geometry";
 import registry from "./scenes.json";
 
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
@@ -11,7 +12,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function normalizedZone(value: unknown): SceneZone | undefined {
 	if (!isRecord(value)) return;
-	const { id, x, y, width, height, kind, contact } = value;
+	const { id, x, y, width, height, kind, contact, polygon } = value;
 	if (
 		typeof id !== "string" ||
 		!ID.test(id) ||
@@ -32,6 +33,30 @@ function normalizedZone(value: unknown): SceneZone | undefined {
 		y + height > 1 + 1e-9
 	)
 		return;
+	const points =
+		polygon === undefined
+			? undefined
+			: Array.isArray(polygon) &&
+					polygon.length >= 3 &&
+					polygon.length <= 40 &&
+					polygon.every(
+						(point) =>
+							isRecord(point) &&
+							typeof point.x === "number" &&
+							Number.isFinite(point.x) &&
+							typeof point.y === "number" &&
+							Number.isFinite(point.y) &&
+							point.x >= x - 1e-9 &&
+							point.x <= x + width + 1e-9 &&
+							point.y >= y - 1e-9 &&
+							point.y <= y + height + 1e-9,
+					)
+				? polygon.map((point) => ({
+						x: point.x as number,
+						y: point.y as number,
+					}))
+				: null;
+	if (points === null || (points && !simplePolygon(points))) return;
 	return {
 		id,
 		x,
@@ -39,6 +64,7 @@ function normalizedZone(value: unknown): SceneZone | undefined {
 		width,
 		height,
 		kind: kind as SceneZone["kind"],
+		...(points ? { polygon: points } : {}),
 		...(contact === true ? { contact: true as const } : {}),
 	};
 }

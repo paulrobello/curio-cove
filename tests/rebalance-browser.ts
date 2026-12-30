@@ -1,13 +1,14 @@
-/** Actual pre-update cc7, cc8 and cc9 saves taken after several moves.
+/** Actual pre-update cc7, cc8, cc9 and cc10 saves taken after several moves.
  * Stored boards are authoritative; no old seed generator is needed. */
 import assert from "node:assert/strict";
 import { chromium, webkit } from "playwright";
+import type { SaveData } from "../src/contracts";
+import { completionReward } from "../src/engine";
+import { isSaveData, SAVE_KEY } from "../src/local-save";
 import fixture from "./fixtures/cc7-in-progress.json";
 import prior from "./fixtures/cc8-in-progress.json";
 import serialPrior from "./fixtures/cc9-in-progress.json";
-import { isSaveData, SAVE_KEY } from "../src/local-save";
-import { completionReward } from "../src/engine";
-import type { SaveData } from "../src/contracts";
+import assortedPrior from "./fixtures/cc10-in-progress.json";
 
 const url = new URL(process.env.CURIO_TEST_URL || "http://127.0.0.1:4337/");
 assert(
@@ -26,7 +27,7 @@ for (const name of process.env.CURIO_BROWSERS?.split(",") || [
 		executablePath: process.env[`CURIO_${name.toUpperCase()}_BIN`],
 	});
 	try {
-		for (const source of [fixture, prior, serialPrior]) {
+		for (const source of [fixture, prior, serialPrior, assortedPrior]) {
 			assert(isSaveData(source));
 			const old: SaveData = source;
 			const ctx = await browser.newContext({
@@ -77,7 +78,7 @@ for (const name of process.env.CURIO_BROWSERS?.split(",") || [
 			assert(isSaveData(next));
 			assert.equal(next.levelNumber, 2);
 			assert.equal(next.level.items.length, 82);
-			assert.match(next.level.seed, /^cc10:/);
+			assert.match(next.level.seed, /^cc11:/);
 			assert.equal(next.coins, old.coins + completionReward(1));
 			assert.deepEqual(next.preferences, old.preferences);
 			await page.reload();

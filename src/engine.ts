@@ -12,8 +12,9 @@ import type {
 	Snapshot,
 	ThemeDefinition,
 } from "./contracts";
-import { scenes, validateScenes } from "./scenes";
 import { serialQuotaSeed } from "./contracts";
+import { polygonArea, rectangleInsidePolygon } from "./scene-geometry";
+import { scenes, validateScenes } from "./scenes";
 import { SPRITE_MASKS } from "./sprite-masks";
 
 export const BASE_CAPACITY = 5;
@@ -25,7 +26,7 @@ export const MAX_HISTORY = 20;
 const BOARD_WIDTH = 960;
 const BOARD_HEIGHT = 1440;
 const ENGINE_VERSION = "cc4";
-const SCENE_ENGINE_VERSION = "cc10";
+const SCENE_ENGINE_VERSION = "cc11";
 const ACTIVE_BASKETS = 3;
 
 type Random = () => number;
@@ -907,7 +908,9 @@ function scenePlan(
 ): ScenePlan | undefined {
 	const sizeBase = clamp(104, 154, 172 - total * 0.55);
 	const fraction = scene.zones.reduce(
-		(sum, zone) => sum + zone.width * zone.height,
+		(sum, zone) =>
+			sum +
+			(zone.polygon ? polygonArea(zone.polygon) : zone.width * zone.height),
 		0,
 	);
 	const ratio =
@@ -915,7 +918,7 @@ function scenePlan(
 	// Scale the illustration, never distort its aspect. Keep the item
 	// logical size independently readable as busier rooms gain scroll area.
 	const densityShort = Math.sqrt(
-		(total * sizeBase ** 2 * 1.52) / (Math.max(0.035, fraction) * ratio),
+		(total * sizeBase ** 2 * 1.27) / (Math.max(0.035, fraction) * ratio),
 	);
 	const hasContact = scene.zones.some((zone) => zone.contact);
 	const progressShort =
@@ -945,17 +948,22 @@ function scenePlan(
 				bounds.minY > dimensions.height - spriteRadius(80) - 11
 			)
 				return [];
-		} else if (Math.min(w, h) < 132) return [];
-		// Contact surfaces are essentially horizontal strips: size their
-		// allocation by usable width, not the tiny projected top height.
-		const area =
-			Math.max(sizeBase * 0.5, w - sizeBase * 0.65) *
-			(zone.contact
-				? Math.max(h, sizeBase * 1.2)
-				: Math.max(sizeBase * 0.5, h - sizeBase * 0.65));
+		} else if (Math.min(w, h) < (zone.polygon ? 86 : 132)) return [];
+		const polygon = zone.polygon?.map(({ x, y }) => ({
+			x: x * dimensions.width,
+			y: y * dimensions.height,
+		}));
+		const surfaceArea = polygon ? polygonArea(polygon) : w * h;
+		// Use the outlined area's real extent: the floor is allocated once,
+		// not repeatedly for overlapping rectangles. Shallow top surfaces
+		// have extra room because upright objects sit on a contact line.
+		const area = zone.contact
+			? Math.max(surfaceArea, w * sizeBase * 0.95)
+			: surfaceArea;
 		return [
 			{
 				bounds,
+				polygon,
 				contact: zone.contact === true,
 				area,
 				items: [],
@@ -973,8 +981,8 @@ function scenePlan(
 			if (
 				(best.target > 0 && zone.target === 0) ||
 				((best.target === 0) === (zone.target === 0) &&
-					zone.area ** 0.65 / (zone.target + 0.8) >
-						best.area ** 0.65 / (best.target + 0.8))
+					zone.area ** 0.9 / (zone.target + 0.8) >
+						best.area ** 0.9 / (best.target + 0.8))
 			)
 				best = zone;
 		}
@@ -1088,6 +1096,24 @@ export function itemTouchesZone(
 	rows?: readonly number[],
 ): boolean {
 	const radius = spriteRadius(item.size);
+	if (zone.polygon) {
+		return (
+			item.x - radius >= 0 &&
+			item.x + radius <= level.width &&
+			item.y - radius >= 0 &&
+			item.y + radius <= level.height &&
+			itemFitsPolygon(
+				item,
+				contactGeometry(item, rows),
+				zone.polygon.map(({ x, y }) => ({
+					x: x * level.width,
+					y: y * level.height,
+				})),
+				zone.contact === true,
+				0,
+			)
+		);
+	}
 	if (!zone.contact) {
 		return (
 			item.x - radius >= zone.x * level.width &&
@@ -1448,7 +1474,7 @@ function authoredSize(
 	const factor = type?.sizeScale ?? OBJECT_SCALE[item.typeId] ?? 1.25;
 	// Independent within-category size variance, with occasional oversized
 	// versions like a thick notebook or particularly large gift.
-	const variation = 0.81 + random() * 0.42;
+	const variation = 0.76 + random() * 0.52;
 	return clamp(86, 380, Math.round(base * factor * variation));
 }
 
@@ -1474,6 +1500,7 @@ const UPRIGHT_TYPES = new Set([
 ]);
 
 type PlacementZone = {
+	polygon?: Point[];
 	kind: SceneDefinition["zones"][number]["kind"];
 	bounds: PlayBounds;
 	contact: boolean;
@@ -1491,6 +1518,22 @@ type SceneCandidate = {
 	coverage: number;
 };
 
+/** A real contact band or full opaque footprint inside one irregular domain. */
+function itemFitsPolygon(
+	item: Placement,
+	footprint: PlayBounds,
+	polygon: readonly Point[],
+	contact: boolean,
+	pad: number,
+): boolean {
+	return rectangleInsidePolygon(polygon, {
+		minX: item.x + footprint.minX - pad,
+		maxX: item.x + footprint.maxX + pad,
+		minY: item.y + (contact ? footprint.maxY : footprint.minY) - pad,
+		maxY: item.y + footprint.maxY + pad,
+	});
+}
+
 /** Sample the full legal centre range (rather than clamp anchor-relative
  * offsets to the edge of a little pile). The contact rule also keeps a mug
  * or bottle standing on the actual pictured tabletop instead of the wall. */
@@ -1502,7 +1545,8 @@ function sceneCenterBounds(
 ): PlayBounds | undefined {
 	const pad = Math.ceil(spriteRadius(item.size) + 8);
 	const b = zone.bounds;
-	const shape = zone.contact ? contactGeometry(item, rows) : undefined;
+	const shape =
+		zone.contact || zone.polygon ? contactGeometry(item, rows) : undefined;
 	const result = shape
 		? {
 				minX: Math.max(pad, Math.ceil(b.minX - shape.minX + 3)),
@@ -1510,7 +1554,10 @@ function sceneCenterBounds(
 					dimensions.width - pad,
 					Math.floor(b.maxX - shape.maxX - 3),
 				),
-				minY: Math.max(pad, Math.ceil(b.minY - shape.maxY + 3)),
+				minY: Math.max(
+					pad,
+					Math.ceil(b.minY - (zone.contact ? shape.maxY : shape.minY) + 3),
+				),
 				maxY: Math.min(
 					dimensions.height - pad,
 					Math.floor(b.maxY - shape.maxY - 3),
@@ -1562,8 +1609,10 @@ function sampleScenePlacement(
 			const width = zone.bounds.maxX - zone.bounds.minX;
 			const height = zone.bounds.maxY - zone.bounds.minY;
 			const maxSize = Math.floor(
-				(Math.min(width, zone.contact ? Infinity : height) / 2 - 9) /
-					Math.SQRT1_2,
+				zone.polygon
+					? Math.min(width, zone.contact ? Infinity : height) * 1.4
+					: (Math.min(width, zone.contact ? Infinity : height) / 2 - 9) /
+							Math.SQRT1_2,
 			);
 			// Perspective and furniture capacity affect apparent scale, but
 			// never flatten large objects into the size of tiny trinkets.
@@ -1582,6 +1631,7 @@ function sampleScenePlacement(
 				b = sceneCenterBounds(plan.dimensions, zone, probe, rows);
 			}
 			if (!b) continue;
+			const footprint = zone.polygon ? contactGeometry(probe, rows) : undefined;
 			const sameZone = zone.items.filter(
 				(other) => other.typeId === item.typeId,
 			).length;
@@ -1596,7 +1646,7 @@ function sampleScenePlacement(
 					: [];
 			for (
 				let attempt = 0;
-				attempt < (pairZone ? 144 : fallback ? 110 : 34);
+				attempt < (pairZone ? 160 : fallback ? 136 : zone.polygon ? 52 : 34);
 				attempt++
 			) {
 				// Uniform random sampling without a grid or centre bias:
@@ -1604,7 +1654,7 @@ function sampleScenePlacement(
 				// A few check an unlike neighbor for a readable loose overlap.
 				let x = integer(random, b.minX, b.maxX);
 				let y = integer(random, b.minY, b.maxY);
-				if (anchors.length && attempt >= 15) {
+				if (anchors.length && attempt >= (zone.polygon ? 36 : 15)) {
 					const anchor = choose(random, anchors);
 					const angle = random() * Math.PI * 2;
 					const radius =
@@ -1619,8 +1669,16 @@ function sampleScenePlacement(
 					if (x < b.minX || x > b.maxX || y < b.minY || y > b.maxY) continue;
 				}
 				const point = { ...probe, x, y };
+				if (
+					zone.polygon &&
+					footprint &&
+					!itemFitsPolygon(point, footprint, zone.polygon, zone.contact, 3)
+				)
+					continue;
 				let nearest = Infinity;
 				let neighborhood = 0;
+				let broaderDensity = 0;
+				let nearestWorld = Infinity;
 				let matching = Infinity;
 				let identical = Infinity;
 				let categoryWorld = Infinity,
@@ -1637,6 +1695,11 @@ function sampleScenePlacement(
 					// scene scale rather than the object's tiny/huge square.
 					const local = separation / (plan.sizeBase * 2.8);
 					neighborhood += Math.max(0, 1 - local);
+					// A second, wider density field fills vacant patches between
+					// the small overlapping groups, rather than forming islands.
+					const broad = separation / (plan.sizeBase * 4.3);
+					broaderDensity += Math.max(0, 1 - broad) ** 2;
+					nearestWorld = Math.min(nearestWorld, separation / plan.sizeBase);
 					if (other.typeId === point.typeId) {
 						// Spread like categories by world distance even if they
 						// happen to be small. Relative spacing alone clusters buttons.
@@ -1719,7 +1782,11 @@ function sampleScenePlacement(
 					sameZone * 0.9 -
 					exactZone * 0.74 -
 					(1 - probe.size / targetSize) * 10 -
-					neighborhood * 0.85 -
+					neighborhood * 0.92 -
+					(zone.kind === "floor" && zone.polygon ? broaderDensity * 1.5 : 0) +
+					(zone.kind === "floor" && zone.polygon
+						? Math.min(nearestWorld, 2.5) * 0.65
+						: 0) -
 					(zone.contact ? Math.max(0, desiredSize / plan.sizeBase - 1.45) : 0) *
 						1.8 +
 					(1 - zone.items.length / Math.max(1, zone.target)) * 0.4 +

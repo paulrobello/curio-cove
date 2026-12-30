@@ -24,8 +24,8 @@ import {
 	tapItem,
 	undo,
 } from "../src/engine";
-import { sceneById, scenes, validateScenes } from "../src/scenes";
 import { isSaveData } from "../src/local-save";
+import { sceneById, scenes, validateScenes } from "../src/scenes";
 import { SPRITE_MASKS } from "../src/sprite-masks";
 import { themes } from "../src/themes";
 
@@ -692,7 +692,7 @@ function verifySceneBoard(
 	scene: SceneDefinition,
 	theme?: ThemeDefinition,
 ): void {
-	expect(level.seed.startsWith("cc10:")).toBe(true);
+	expect(level.seed.startsWith("cc11:")).toBe(true);
 	expect(level.sceneId).toBe(scene.id);
 	expect(level.surfaces).toBeUndefined();
 	expect(
@@ -734,19 +734,13 @@ describe("natural room distribution", () => {
 				categoryZones = 0;
 			for (const theme of themes) {
 				const board = generateFromCatalog(theme, number);
-				const scene = sceneById(board.sceneId)!;
-				const zoneFor = (item: BoardItem) => {
-					const path = theme.items.find((type) => type.typeId === item.typeId)
-						?.variants[item.variant];
-					return scene.zones.find((zone) =>
-						itemTouchesZone(
-							board,
-							item,
-							zone,
-							path ? SPRITE_MASKS[path] : undefined,
-						),
-					)?.id;
-				};
+				// Measure spatial spread independent of authored surface count:
+				// one continuous floor should not be penalized for losing
+				// artificial rectangular zone boundaries.
+				const zoneFor = (item: BoardItem) =>
+					Math.floor((item.x / board.width) * 4) +
+					":" +
+					Math.floor((item.y / board.height) * 4);
 				for (const typeId of new Set(board.items.map((item) => item.typeId))) {
 					categoryZones += new Set(
 						board.items.filter((item) => item.typeId === typeId).map(zoneFor),
@@ -795,6 +789,62 @@ describe("natural room distribution", () => {
 			expect(partiallyBlocked / count).toBeLessThan(0.73);
 		}
 	}, 40_000);
+	test("continuous furniture-free floor never introduces the old horizontal strip seams", () => {
+		for (const theme of themes.filter((t) =>
+			["antique", "garden-shop", "kitchen"].includes(t.id),
+		)) {
+			for (const number of [1, 2, 3, 4, 5, 8, 15, 100, 1000, 100000]) {
+				const board = generateFromCatalog(theme, number);
+				const floor = sceneById(board.sceneId)!.zones.find(
+					(z) => z.kind === "floor",
+				)!;
+				const rows = Array<boolean>(240).fill(false);
+				for (const item of board.items) {
+					const path = theme.items.find((t) => t.typeId === item.typeId)!
+						.variants[item.variant]!;
+					const mask = SPRITE_MASKS[path]!;
+					if (!itemTouchesZone(board, item, floor, mask)) continue;
+					const radians = (item.angle * Math.PI) / 180;
+					const cos = Math.cos(radians),
+						sin = Math.sin(radians);
+					const half = item.size / 32;
+					const projectedHalf = half * (Math.abs(sin) + Math.abs(cos));
+					// Measure the rotated opaque mask projection, not the
+					// transparent square. Empty lanes are never forced by
+					// rectangular placement boundaries across this floor.
+					for (let y = 0; y < 16; y++)
+						for (let x = 0; x < 16; x++) {
+							if (!((mask[y] ?? 0) & (0x8000 >>> x))) continue;
+							const center =
+								item.y +
+								((x + 0.5) / 16 - 0.5) * item.size * sin +
+								((y + 0.5) / 16 - 0.5) * item.size * cos;
+							const min = Math.max(
+								0,
+								Math.floor(((center - projectedHalf) / board.height) * 240),
+							);
+							const max = Math.min(
+								239,
+								Math.ceil(((center + projectedHalf) / board.height) * 240),
+							);
+							for (let row = min; row <= max; row++) rows[row] = true;
+						}
+				}
+				let gap = 0,
+					longest = 0;
+				for (
+					let row = rows.indexOf(true);
+					row <= rows.lastIndexOf(true);
+					row++
+				) {
+					gap = rows[row] ? 0 : gap + 1;
+					longest = Math.max(longest, gap);
+				}
+				expect(rows.includes(true)).toBe(true);
+				expect(longest / rows.length).toBeLessThan(0.025);
+			}
+		}
+	});
 	test("larger rooms progress in difficulty and can never activate duplicate category buckets", () => {
 		for (const theme of themes) {
 			for (const number of [1, 2, 15, 1000, 100000]) {

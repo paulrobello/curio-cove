@@ -1,28 +1,29 @@
 import { expect, test } from "bun:test";
-import priorRoom from "./fixtures/cc7-in-progress.json";
-import priorCc8 from "./fixtures/cc8-in-progress.json";
-import priorCc9 from "./fixtures/cc9-in-progress.json";
-import { generateLevel, initialState, tapItem } from "../src/engine";
-import { themes } from "../src/themes";
 import {
 	Conflict,
 	type Snapshot,
 	type Transport,
 } from "@paulrobello/game-saves";
 import { createCloudController } from "../src/cloud";
+import { generateLevel, initialState, tapItem } from "../src/engine";
 import {
 	createLocalStore,
 	isSaveData,
-	SAVE_KEY,
 	RESET_PENDING_KEY,
 	RESET_RECOVERY_KEY,
+	SAVE_KEY,
 } from "../src/local-save";
+import { themes } from "../src/themes";
 import {
 	fixture,
 	memoryStorage,
 	withScene,
 	withSurfaces,
 } from "./cloud-save.test";
+import priorRoom from "./fixtures/cc7-in-progress.json";
+import priorCc8 from "./fixtures/cc8-in-progress.json";
+import priorCc9 from "./fixtures/cc9-in-progress.json";
+import priorCc10 from "./fixtures/cc10-in-progress.json";
 
 function server() {
 	const rows = new Map<string, Snapshot>();
@@ -392,7 +393,13 @@ test("actual prior rooms and a partially filled serial request queue restore exa
 		state,
 		preferences: { appearance: "dark", musicVolume: 0.22, sfxVolume: 0.8 },
 	};
-	for (const candidate of [priorRoom, priorCc8, priorCc9, serialSave]) {
+	for (const candidate of [
+		priorRoom,
+		priorCc8,
+		priorCc9,
+		priorCc10,
+		serialSave,
+	]) {
 		const remote = server();
 		const storage = memoryStorage();
 		if (!isSaveData(candidate)) throw new Error("Invalid save fixture");

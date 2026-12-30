@@ -1,7 +1,7 @@
 export type Appearance = "auto" | "light" | "dark";
 export interface ItemType { typeId: string; label: string; variants: string[]; sizeScale?: number; upright?: boolean }
 /** These room-rule revisions store a deferred, ordered request queue. */
-export function serialQuotaSeed(seed: string): boolean { return /^(?:cc9|cc10):/.test(seed); }
+export function serialQuotaSeed(seed: string): boolean { return /^(?:cc9|cc10|cc11):/.test(seed); }
 export interface ThemeDefinition {
   id: string; name: string; description: string;
   palette: { bg: string; ui: string; accent: string; text: string; scene: string };
@@ -14,6 +14,8 @@ export interface ThemeDefinition {
 export interface SceneZone {
   id: string; x: number; y: number; width: number; height: number;
   kind: "floor" | "desk" | "shelf" | "counter";
+  // Optional normalized continuous outline of the pictured usable surface.
+  polygon?: { x: number; y: number }[];
   // Shallow tabletop: anchor the rotated opaque bottom edge on this top.
   contact?: true;
 }
