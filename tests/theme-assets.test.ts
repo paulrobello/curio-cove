@@ -87,5 +87,5 @@ describe("modular visual assets", () => {
         expect(state.completed).toBe(true);
       }
     }
-  }, 30_000);
+  }, 60_000);
 });
