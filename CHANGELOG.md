@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.12.0] - 2026-12-30
+- Scatter collectibles across the actual continuous irregular floors and furniture of all eleven illustrated rooms, removing artificial strip gaps and isolated stacks while preserving object scale variation and readable overlapping layers.
+- Tray items that match a newly opened basket now visibly fly from their original tray slots to the matching basket. Chained refills animate in order without pausing gameplay; reduced-motion accessibility is retained.
+- Existing in-progress rooms, coins, preferences and cloud saves remain exact. New layouts begin in the next created room.
+
 ## [0.11.0] - 2026-12-29
 - Add genuinely new collectible categories in every illustrated world, each with original transparent sprite variants and natural object-specific sizes.
 - Choose a rotating seeded assortment of distinct item categories while retaining 80–100 items per room, four- or five-item baskets, cross-category layers and a no-power-up completion witness.
