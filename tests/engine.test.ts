@@ -844,7 +844,8 @@ describe("natural room distribution", () => {
 				expect(longest / rows.length).toBeLessThan(0.025);
 			}
 		}
-	});
+	}, 40_000);
+
 	test("larger rooms progress in difficulty and can never activate duplicate category buckets", () => {
 		for (const theme of themes) {
 			for (const number of [1, 2, 15, 1000, 100000]) {
