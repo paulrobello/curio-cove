@@ -13,6 +13,9 @@ import json
 root = Path(__file__).resolve().parent.parent
 sprites = []
 for path in sorted((root / 'public/assets').glob('*/*.webp')):
+    # Decorative scene/platform art is not an interactive collectible.
+    if path.parent.name in {'rooms', 'platforms', 'surfaces'} or path.name == 'background.webp':
+        continue
     with Image.open(path) as im:
         if im.mode != 'RGBA':
             continue

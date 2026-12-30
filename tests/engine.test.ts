@@ -684,7 +684,7 @@ describe("procedural construction", () => {
 				}
 			}
 		}
-	}, 20_000);
+	}, 40_000);
 });
 
 function verifySceneBoard(
@@ -692,7 +692,7 @@ function verifySceneBoard(
 	scene: SceneDefinition,
 	theme?: ThemeDefinition,
 ): void {
-	expect(level.seed.startsWith("cc9:")).toBe(true);
+	expect(level.seed.startsWith("cc10:")).toBe(true);
 	expect(level.sceneId).toBe(scene.id);
 	expect(level.surfaces).toBeUndefined();
 	expect(
@@ -794,7 +794,7 @@ describe("natural room distribution", () => {
 			expect(partiallyBlocked / count).toBeGreaterThan(0.54);
 			expect(partiallyBlocked / count).toBeLessThan(0.73);
 		}
-	}, 20_000);
+	}, 40_000);
 	test("larger rooms progress in difficulty and can never activate duplicate category buckets", () => {
 		for (const theme of themes) {
 			for (const number of [1, 2, 15, 1000, 100000]) {
@@ -807,10 +807,14 @@ describe("natural room distribution", () => {
 				expect(board.quotas.every((q) => q.target >= 4 && q.target <= 5)).toBe(
 					true,
 				);
-				expect(new Set(board.quotas.map((q) => q.typeId)).size).toBe(
-					theme.items.length,
+				const categoryCount = new Set(board.quotas.map((q) => q.typeId)).size;
+				expect(categoryCount).toBeGreaterThanOrEqual(
+					Math.min(12, theme.items.length),
 				);
-				expect(board.quotas.length).toBeGreaterThan(theme.items.length);
+				expect(categoryCount).toBeLessThanOrEqual(
+					Math.min(15, theme.items.length),
+				);
+				expect(board.quotas.length).toBeGreaterThan(categoryCount);
 				const verifyUnique = (state: GameState) => {
 					expect(new Set(state.active.map((q) => q.typeId)).size).toBe(
 						state.active.length,
@@ -863,7 +867,7 @@ describe("natural room distribution", () => {
 				}
 			}
 		}
-	}, 20_000);
+	}, 40_000);
 	test("repeated requests wait behind active categories, even when one basket is ignored and held items cascade", () => {
 		const order = ["a", "b", "c", "a", "d", "a", "c"];
 		const quotas = order.map((typeId, i) => ({
@@ -939,6 +943,22 @@ describe("natural room distribution", () => {
 		expect(state.pendingQuotas).toEqual([]);
 		expect(state.coins).toBe(77 + completionReward(1));
 	});
+	test("real category assortments rotate by seed, not merely colour variants", () => {
+		for (const t of themes) {
+			const encountered = new Set<string>(),
+				signatures = new Set<string>();
+			for (let n = 1; n <= 24; n++) {
+				const room = generateFromCatalog(t, n);
+				const types = new Set(room.items.map((i) => i.typeId));
+				expect(types.size).toBeGreaterThanOrEqual(14);
+				expect(room.items.length).toBeGreaterThanOrEqual(80);
+				for (const type of types) encountered.add(type);
+				signatures.add([...types].sort().join(","));
+			}
+			expect(encountered.size).toBe(t.items.length);
+			if (t.items.length > 14) expect(signatures.size).toBeGreaterThan(1);
+		}
+	}, 90_000);
 	test("opening search has 80 objects, varied quotas and cross-category layers", () => {
 		for (const theme of themes) {
 			const board = generateFromCatalog(theme, 1);
@@ -983,7 +1003,7 @@ describe("natural room distribution", () => {
 				}
 			}
 		}
-	}, 20_000);
+	}, 40_000);
 });
 
 describe("illustrated room scenes", () => {
@@ -1159,5 +1179,5 @@ describe("illustrated room scenes", () => {
 				}
 			}
 		}
-	}, 20_000);
+	}, 40_000);
 });

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.11.0] - 2026-12-29
+- Add genuinely new collectible categories in every illustrated world, each with original transparent sprite variants and natural object-specific sizes.
+- Choose a rotating seeded assortment of distinct item categories while retaining 80–100 items per room, four- or five-item baskets, cross-category layers and a no-power-up completion witness.
+- All previously saved rooms retain their original artwork, progress and queued requests. New assortments appear when a new room is created.
+
 ## [0.10.0] - 2026-12-29
 - New rooms still start at 80 objects, with distinctly scaled category-specific collectibles, more natural depth and partial layers across actual furniture and open floor.
 - Every new basket requests four or five items; categories return in later batches rather than requiring the entire category at once. No two active baskets request the same item—even if the player finishes requests out of order.

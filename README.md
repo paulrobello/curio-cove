@@ -26,7 +26,7 @@
 Tap a visible item to sort it into a matching basket. Each active basket requests four or five items in new rooms and shows up to three actual patterns still in the room. Fill it and a new basket appears. Categories can return in later baskets but never appear simultaneously. A +number in the pattern preview means additional designs also count. Items without an active basket go in the holding tray, which has five slots. When the correct basket opens, matching held items are sorted automatically. Clear the room to earn coins and continue.
 
 - Explore both horizontally and vertically as rooms grow wider and taller. Pinch to zoom, use the zoom controls, or use Fit to view the entire room.
-- Start with 80 differently sized objects across eight categories. Large and small objects are naturally layered on furniture and floor; some targets sit under items meant for later baskets. Park those in the tray and choose which basket to finish first. Later rooms grow to 100 items.
+- Start with 80 differently sized objects across a rotating 14–15-category assortment from each world’s 16 genuine object types. Large and small objects are naturally layered on furniture and floor; some targets sit under items meant for later baskets. Park those in the tray and choose which basket to finish first. Later rooms grow to 100 items.
 - Every generated room has a verified solution using the original five slots, without spending coins.
 - If you get stuck, use free undo or restart the room. Settings includes a separately confirmed New Game action. Optional hints and extra holding slots cost in-game coins, earned by completing rooms.
 - No timers, ads, mandatory tutorials, energy bars or cutscenes. Take as long as you like.
@@ -34,7 +34,7 @@ Tap a visible item to sort it into a matching basket. Each active basket request
 ## Features
 
 - Deterministic, modular puzzle generation, independently illustrated objects, rotating quota baskets, and more challenging rooms with naturally overlapping collectibles integrated into illustrated room furniture and floor areas, with matching objects spread around the room.
-- Eleven modular illustrated worlds and 256 distinct collectible sprites, including classrooms, antique shops, craft studios, poolside picnics, bakeries, toy workshops, kitchens, flower shops, lost property, holiday workshops and music studios.
+- Eleven modular illustrated worlds with 16 different object categories each and 432 distinctive collectible sprites, including classrooms, antique shops, craft studios, poolside picnics, bakeries, toy workshops, kitchens, flower shops, lost property, holiday workshops and music studios.
 - Compact, high-contrast mobile controls that leave room for the search scene, light, dark and automatic appearance, and independent sound/music controls.
 - Installable PWA with a first-play installation offer, an install option in Settings, and offline play after the initial load.
 - Local-first progress with optional Google social sign-in when cloud saves are configured. No login is required to play.
@@ -70,6 +70,7 @@ The development server runs on loopback. Production hosting builds the static si
 - [Coast world asset packs](docs/ASSETS-COAST.md)
 - [Bright expansion packs](docs/ASSETS-EXPANSION-BRIGHT.md)
 - [Coast expansion packs](docs/ASSETS-EXPANSION-COAST.md)
+- [Expanded collectible categories and provenance](docs/ASSETS-EXPANDED-CATEGORIES.md)
 - [Bright raised-surface art](docs/ASSETS-DEPTH-BRIGHT.md) and [coastal raised-surface art](docs/ASSETS-DEPTH-COAST.md)
 - Full illustrated rooms: [Bright](docs/ASSETS-ROOMS-BRIGHT.md), [Coastal](docs/ASSETS-ROOMS-COAST.md), [Workshop and studio](docs/ASSETS-ROOMS-REVIEW.md)
 - [Cloud save design](docs/CLOUD.md)

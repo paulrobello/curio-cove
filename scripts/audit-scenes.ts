@@ -84,6 +84,10 @@ for (const [index, t] of themes.entries()) {
 		assert(scene, fail("missing authored scene"));
 		assert(l.items.length >= 80 && l.items.length <= 100, fail("count"));
 		assert(
+			new Set(l.items.map((i) => i.typeId)).size >= 14,
+			fail("too few genuine categories"),
+		);
+		assert(
 			l.quotas.every((q) => q.target === 4 || q.target === 5),
 			fail("quota >5"),
 		);

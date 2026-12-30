@@ -1,5 +1,7 @@
 export type Appearance = "auto" | "light" | "dark";
-export interface ItemType { typeId: string; label: string; variants: string[] }
+export interface ItemType { typeId: string; label: string; variants: string[]; sizeScale?: number; upright?: boolean }
+/** These room-rule revisions store a deferred, ordered request queue. */
+export function serialQuotaSeed(seed: string): boolean { return /^(?:cc9|cc10):/.test(seed); }
 export interface ThemeDefinition {
   id: string; name: string; description: string;
   palette: { bg: string; ui: string; accent: string; text: string; scene: string };
@@ -40,7 +42,7 @@ export interface LevelDefinition {
 }
 export interface Snapshot {
   remaining: string[]; held: string[]; active: ActiveQuota[]; nextQuota: number;
-  // cc9: pending quota IDs in original schedule order, excluding every opened basket.
+  // Serial-request rooms: pending quota IDs in original schedule order, excluding every opened basket.
   pendingQuotas?: string[];
   sorted: number; coins: number; capacity: number; completed: boolean; hint: string | null;
 }

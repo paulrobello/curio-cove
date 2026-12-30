@@ -1,0 +1,985 @@
+{
+  "schemaVersion": 1,
+  "runtimeSpriteSize": 192,
+  "themes": [
+    {
+      "themeId": "classroom",
+      "provider": "Higgsfield",
+      "model": "gpt_image_2_5",
+      "jobId": "4c61fd9a-3c02-4dc6-b573-c5a1c08ee414",
+      "sourceAtlasSha256": "ead263838fc1d2d676536b14705af7a61e67375a13c99203d65848bf6a1528f4",
+      "sprites": [
+        {
+          "path": "assets/classroom/pencil-1.webp",
+          "sha256": "f60fffbcd522fbf3a2ce3ffe82d2519bf15ce0e937a884514e8c18c6ec03d8b6",
+          "bytes": 6622
+        },
+        {
+          "path": "assets/classroom/pencil-2.webp",
+          "sha256": "6926e0d4d872f344a1d6aac5f6fe340a7a8c6b69361d59a555be400c5a79d7cb",
+          "bytes": 6958
+        },
+        {
+          "path": "assets/classroom/backpack-1.webp",
+          "sha256": "3dfc736f867bf224672ac3724ebb1b1b0e7d36fd0024c0f2e3a0cc3c32b745ac",
+          "bytes": 11818
+        },
+        {
+          "path": "assets/classroom/backpack-2.webp",
+          "sha256": "51378bec7ed71a6fcdb59be7b2f99b8b45dbdce5fa33d272eecd5458d66ede22",
+          "bytes": 10512
+        },
+        {
+          "path": "assets/classroom/globe-1.webp",
+          "sha256": "6ab315bcc3bf43daf3e595d6ebf1ebd8ac3b962d0b00e26040cf22ff5eb9fee7",
+          "bytes": 11638
+        },
+        {
+          "path": "assets/classroom/globe-2.webp",
+          "sha256": "d62db44043a85a67daa01b8ad93b4bffd5bc8728d8c609b47ce0bc483b04c034",
+          "bytes": 10524
+        },
+        {
+          "path": "assets/classroom/stapler-1.webp",
+          "sha256": "cd68b065a08bea3d8683cd920e215cb29989d8eecfa6edbcc645e33c5cb9453b",
+          "bytes": 10012
+        },
+        {
+          "path": "assets/classroom/stapler-2.webp",
+          "sha256": "5836a2b747144298547f46ae970a0d44162a8697f374de8676d31943384c5b08",
+          "bytes": 10194
+        },
+        {
+          "path": "assets/classroom/sharpener-1.webp",
+          "sha256": "2b63d011c14790c53e5aa12c1ac38ed8cff767c40baecdb0bf0ff2a10400066d",
+          "bytes": 10564
+        },
+        {
+          "path": "assets/classroom/sharpener-2.webp",
+          "sha256": "16029a4cface651d3b0c2904b40518d348ce5fe721e3ec1148a694375d948b0f",
+          "bytes": 11292
+        },
+        {
+          "path": "assets/classroom/calculator-1.webp",
+          "sha256": "e40aadee15225c22361756940e9a6d52a3d6800a7496488c052822274cd3a74f",
+          "bytes": 11124
+        },
+        {
+          "path": "assets/classroom/calculator-2.webp",
+          "sha256": "c870cd31fcb47cb760995cd1314a583c3555e7e4d1fc4232a8843a48e537a46f",
+          "bytes": 11020
+        },
+        {
+          "path": "assets/classroom/lunchbox-1.webp",
+          "sha256": "7e97165c4b71e489bf798f7d085e6234978241aef33a8aadd35b55f467c42f45",
+          "bytes": 10988
+        },
+        {
+          "path": "assets/classroom/lunchbox-2.webp",
+          "sha256": "c36b04dc5cf57ca2d9c0c772f6821dc9f74efb4c04807735b5a266b988b0ab66",
+          "bytes": 10792
+        },
+        {
+          "path": "assets/classroom/magnifier-1.webp",
+          "sha256": "9b559d890bc54c3c1be9254fcb09656c58cc8e44bfe8ebe62bb1c6704b6b0937",
+          "bytes": 8674
+        },
+        {
+          "path": "assets/classroom/magnifier-2.webp",
+          "sha256": "34ee532d74fabd0540f38d03486b5731a98c134610de9f1b95130e36d20afb11",
+          "bytes": 8870
+        }
+      ]
+    },
+    {
+      "themeId": "antique",
+      "provider": "Higgsfield",
+      "model": "gpt_image_2_5",
+      "jobId": "38d56273-59f2-4559-a16c-60693d43a4d0",
+      "sourceAtlasSha256": "33c884538b5ecdfa1beba2a5a8bdb8195e741647f2f35f217bf43494bb531602",
+      "sprites": [
+        {
+          "path": "assets/antique/mirror-1.webp",
+          "sha256": "49b837bcd0c2a3f40170e1c7e19f6af3a84921107c6b74b73ca22716ba54f644",
+          "bytes": 7906
+        },
+        {
+          "path": "assets/antique/mirror-2.webp",
+          "sha256": "e15af5677c99c567fff837265e5ddf0ca2339dd31267e880ee97fd9fed6cc88f",
+          "bytes": 7456
+        },
+        {
+          "path": "assets/antique/mantel-clock-1.webp",
+          "sha256": "63da5785eab4b64f3bd7ed40b96a75e66f87a66e5271b1d1f712297847e6f571",
+          "bytes": 13966
+        },
+        {
+          "path": "assets/antique/mantel-clock-2.webp",
+          "sha256": "a79780c35e1017613994d9dc3828848de068dd05a13bb085d8e777cd9667dbfe",
+          "bytes": 13538
+        },
+        {
+          "path": "assets/antique/candleholder-1.webp",
+          "sha256": "2f0cd6644f0f51831c6de44a50573848b2d31257c3f96a3e175795cae5cdbd5a",
+          "bytes": 9512
+        },
+        {
+          "path": "assets/antique/candleholder-2.webp",
+          "sha256": "c2c3e125a77b31de24dd0b8bfa36a6fb28cbf17ca011a6da8c48d195a56f6a3d",
+          "bytes": 9306
+        },
+        {
+          "path": "assets/antique/vase-1.webp",
+          "sha256": "a9b49c587ff9b64afb7c56cf5c2216669b2866820746139ea23705116c1d717f",
+          "bytes": 10504
+        },
+        {
+          "path": "assets/antique/vase-2.webp",
+          "sha256": "7d5fd2709040bda083e1f99498db8884600d9b29c3c3c18e4ca03f19ac80da3b",
+          "bytes": 10450
+        },
+        {
+          "path": "assets/antique/padlock-1.webp",
+          "sha256": "033260471e1b3891f377e1e808629dcf0cd124a93344cbcbfcb6f4de69ecc927",
+          "bytes": 11844
+        },
+        {
+          "path": "assets/antique/padlock-2.webp",
+          "sha256": "86978a00386200544b099ded6fd9fa3fc5735102c8d46012d48e3e1aafef0c72",
+          "bytes": 11834
+        },
+        {
+          "path": "assets/antique/picture-frame-1.webp",
+          "sha256": "910b84561afb5669844c5ab7420d39b65a9305d32a1b5d60e950cb881af5809e",
+          "bytes": 14488
+        },
+        {
+          "path": "assets/antique/picture-frame-2.webp",
+          "sha256": "326961ad1742ab9961adf03beba38b70ad9f5a04332771812032f25d63ad125a",
+          "bytes": 11932
+        },
+        {
+          "path": "assets/antique/brooch-1.webp",
+          "sha256": "49e94108cfe21c7bd67027b123ed791b140599a4cf2de587b7a06a8c8d9e7331",
+          "bytes": 16250
+        },
+        {
+          "path": "assets/antique/brooch-2.webp",
+          "sha256": "af930b17f195dc5933b3442e8624dd64a10708d9c5f50989c1c4d7cb10603a6b",
+          "bytes": 11710
+        },
+        {
+          "path": "assets/antique/compass-box-1.webp",
+          "sha256": "a77967b5fde80abbc09fbbaca802c0d35f043180b68273f0ef06a4a62912dc67",
+          "bytes": 10580
+        },
+        {
+          "path": "assets/antique/compass-box-2.webp",
+          "sha256": "0542ddf8706ee72c167f28c5ea57f811284ac967759058ccd00173142ab7f716",
+          "bytes": 11816
+        }
+      ]
+    },
+    {
+      "themeId": "craft",
+      "provider": "Higgsfield",
+      "model": "gpt_image_2_5",
+      "jobId": "61c3f80e-fe55-427a-af84-8ba7e6960059",
+      "sourceAtlasSha256": "459a6c69ab85f31f91d8fbf26d80af08026b041799608a5892eb65e1fcb7a561",
+      "sprites": [
+        {
+          "path": "assets/craft/glue-gun-1.webp",
+          "sha256": "374e43017d8d24f0a92da4cf0bd8758a81800f600e65eecc73a2bfe477096df3",
+          "bytes": 11476
+        },
+        {
+          "path": "assets/craft/glue-gun-2.webp",
+          "sha256": "1e8e95e489c49d5a6b3623d0197617063e0d27efaa5a83b61551426008e5491a",
+          "bytes": 11736
+        },
+        {
+          "path": "assets/craft/pincushion-1.webp",
+          "sha256": "cd804678bf9006951f9c72064a32dbc92a760db52dd798fffd0f9bcfeef61243",
+          "bytes": 13144
+        },
+        {
+          "path": "assets/craft/pincushion-2.webp",
+          "sha256": "0f340c20e5dc09b2071abc3123fed58f0d0ef97bca15b083435d827e119ef78a",
+          "bytes": 13196
+        },
+        {
+          "path": "assets/craft/embroidery-hoop-1.webp",
+          "sha256": "046ea7fd8a9e37b0282dd7530e45c6725bb7ad9fd1728cf37425009cee32ea3c",
+          "bytes": 14180
+        },
+        {
+          "path": "assets/craft/embroidery-hoop-2.webp",
+          "sha256": "9bcc68a89e1ecf6c929b529022bff1305dbc7c0443117d1071d57268c75b2b0b",
+          "bytes": 14210
+        },
+        {
+          "path": "assets/craft/fabric-1.webp",
+          "sha256": "a77f84b8931399c4d05af8027c89f52e656f5abdc268451c3c067e9eeb01eb73",
+          "bytes": 11302
+        },
+        {
+          "path": "assets/craft/fabric-2.webp",
+          "sha256": "bab9a6c9fa3dc97c38104eb15955b2f3ba2a0a761bcae79c5520180c7b500b78",
+          "bytes": 10822
+        },
+        {
+          "path": "assets/craft/thimble-1.webp",
+          "sha256": "802d796aeabc16c4f82ddfa6288567c688839fa32107e78edd72724f2bb5c0d2",
+          "bytes": 13462
+        },
+        {
+          "path": "assets/craft/thimble-2.webp",
+          "sha256": "3501823c4acf2d937ecb7bdfb54af32a5304d86f22273da832c8dca6710f51f8",
+          "bytes": 12778
+        },
+        {
+          "path": "assets/craft/crochet-hook-1.webp",
+          "sha256": "792e4e96a06e931db559764559d627e189e4b1f25f0ebf394cf5318511e428ba",
+          "bytes": 7522
+        },
+        {
+          "path": "assets/craft/crochet-hook-2.webp",
+          "sha256": "3649207719d882366a397eca7dc712d30c90360a644387670a1c8fd0a554f9bb",
+          "bytes": 7324
+        },
+        {
+          "path": "assets/craft/craft-punch-1.webp",
+          "sha256": "5b12dbd7bf596b8222dcc41481143475011f15cedb7e2e75ec6dfe4a1c7c97b1",
+          "bytes": 12420
+        },
+        {
+          "path": "assets/craft/craft-punch-2.webp",
+          "sha256": "6323793f5929b9cbbcd94e7aa5b7783b2be08817ab6c0a1057aa063e6777efe6",
+          "bytes": 12402
+        },
+        {
+          "path": "assets/craft/bead-box-1.webp",
+          "sha256": "94985912171b328176c01a2e94a21763a70ebceda7f6bdf58f60913e46c8e7ea",
+          "bytes": 15336
+        },
+        {
+          "path": "assets/craft/bead-box-2.webp",
+          "sha256": "454ec1dcbf7af71f06d5415401e1020ee3289e23050e837f90641c0b6ac0bdea",
+          "bytes": 15878
+        }
+      ]
+    },
+    {
+      "themeId": "poolside",
+      "provider": "Higgsfield",
+      "model": "gpt_image_2_5",
+      "jobId": "b361c141-6a36-4b09-a23d-9b0206e181cb",
+      "sourceAtlasSha256": "a5fd3e1e3867abac49dece08263f37b031aba19a19c24224de348a6089518cf0",
+      "sprites": [
+        {
+          "path": "assets/poolside/beach-bag-1.webp",
+          "sha256": "9ae744de26256c0534a8857d755134c1375b93b9aa381b13881d47b237f4062b",
+          "bytes": 12240
+        },
+        {
+          "path": "assets/poolside/beach-bag-2.webp",
+          "sha256": "89426273eea9ef71da7544a4a2a63da72fa49577540cbb5230063ee07d1661c0",
+          "bytes": 11758
+        },
+        {
+          "path": "assets/poolside/swim-goggles-1.webp",
+          "sha256": "79540c501f1be6e154563e493b07837af84f7b484d3eccfbd7b31108d7ab01de",
+          "bytes": 9724
+        },
+        {
+          "path": "assets/poolside/swim-goggles-2.webp",
+          "sha256": "1232eaf2060398b7833d8e660a63c167837a81e9e181b17561f1e6674bda0d4c",
+          "bytes": 9928
+        },
+        {
+          "path": "assets/poolside/swim-ring-1.webp",
+          "sha256": "73c5b3c5ef88ae6954cf7f16de55fa7771307b3d55b2dd8e04140c5209526b0d",
+          "bytes": 9952
+        },
+        {
+          "path": "assets/poolside/swim-ring-2.webp",
+          "sha256": "dc85dde9c1516d808af84a50f19b941c3778ce22711dd8332a027ecc7ac88d0d",
+          "bytes": 11246
+        },
+        {
+          "path": "assets/poolside/snorkel-1.webp",
+          "sha256": "5bd0918e6bf192b20da4d8acb54b429600764c620a0fceb93c90e1045ceac259",
+          "bytes": 6608
+        },
+        {
+          "path": "assets/poolside/snorkel-2.webp",
+          "sha256": "c49469cbbd7d8dac88928314f916f15a815319d15aef631839bbf1e4e7d36b94",
+          "bytes": 6406
+        },
+        {
+          "path": "assets/poolside/beach-bucket-1.webp",
+          "sha256": "ad1189c3651276fe141c62e15bc760681432c1ec4ec45885d678c3ed8b3fb403",
+          "bytes": 10460
+        },
+        {
+          "path": "assets/poolside/beach-bucket-2.webp",
+          "sha256": "51699bf4619af635b4908bab3eb631f0195d40dafc72ca77c81792e1c0cc8b1e",
+          "bytes": 10818
+        },
+        {
+          "path": "assets/poolside/sand-shovel-1.webp",
+          "sha256": "570492cedea5632cc5194e77cd19a8f98d0e554d6c84f8292d31c35804ce86d7",
+          "bytes": 8056
+        },
+        {
+          "path": "assets/poolside/sand-shovel-2.webp",
+          "sha256": "3186e2dd9777d977ec730ffcb269a808e04d74fde82cd557f36e8b0909562af4",
+          "bytes": 7834
+        },
+        {
+          "path": "assets/poolside/popsicle-1.webp",
+          "sha256": "08b6f0fe3fc5be051ee740fc0b83343984ae76e38e49075deca42c66efd745c4",
+          "bytes": 6992
+        },
+        {
+          "path": "assets/poolside/popsicle-2.webp",
+          "sha256": "095fdfa690b6f7567506e68308785cc3c54098fd22f4f535bd4e5789b5be54fc",
+          "bytes": 6842
+        },
+        {
+          "path": "assets/poolside/swim-fin-1.webp",
+          "sha256": "b997554be1873b21ac90b26a40d9575f85347c654cd0fe78772154e86df5ed6f",
+          "bytes": 8978
+        },
+        {
+          "path": "assets/poolside/swim-fin-2.webp",
+          "sha256": "4956b8782d78e38608a8a62876df89825e86a5145098d32ab02e978d09b951e0",
+          "bytes": 8590
+        }
+      ]
+    },
+    {
+      "themeId": "bakery",
+      "provider": "Higgsfield",
+      "model": "gpt_image_2_5 flare",
+      "jobId": "be754d80-bf24-46e9-9d86-79f1929b1170",
+      "sourceAtlasSha256": "66b710cb01478be6044706405074325b9a74da106dff26db41d45a6f1dbf5e35",
+      "sprites": [
+        {
+          "path": "assets/bakery/bread-loaf-1.webp",
+          "sha256": "940cc11f2a73807d0d7452d623edee6694a0929aa049cedc94fe4774cdc7fefd",
+          "bytes": 14450
+        },
+        {
+          "path": "assets/bakery/bread-loaf-2.webp",
+          "sha256": "54ec5d9e5b847c566682e6db9d6a3291009a464b3d07fbaaf57d90e1b1dda8b9",
+          "bytes": 12954
+        },
+        {
+          "path": "assets/bakery/doughnut-1.webp",
+          "sha256": "b1bd843ade8b224910b7d8dc0397a500b5ae77447e217028b8ea83ff44d625b5",
+          "bytes": 14710
+        },
+        {
+          "path": "assets/bakery/doughnut-2.webp",
+          "sha256": "eec57ebc0f7359088718b5bc8d8ad7b43d0af85ed6aa4933204eecab5708ef25",
+          "bytes": 15482
+        },
+        {
+          "path": "assets/bakery/cookie-1.webp",
+          "sha256": "66f0b793abfaa97cf7e50bb5ec56b3ccb2262572788e08e88509b0b475cb08e4",
+          "bytes": 14540
+        },
+        {
+          "path": "assets/bakery/cookie-2.webp",
+          "sha256": "747a0f15da1468e2c5e5e53cc4d57d5fedc8c350a6f9f33dd43531f97fe11471",
+          "bytes": 15440
+        },
+        {
+          "path": "assets/bakery/mini-pie-1.webp",
+          "sha256": "4408c8809a92ef0177ea18b271fa82a27b66a052a75a5b3a6259ab7f8f4ed11d",
+          "bytes": 15908
+        },
+        {
+          "path": "assets/bakery/mini-pie-2.webp",
+          "sha256": "0712f8b6a3499a18ce36e1f7a73525e19d4c3546583c2a72bcf5690d6a14f67c",
+          "bytes": 14840
+        },
+        {
+          "path": "assets/bakery/piping-bag-1.webp",
+          "sha256": "f91de193a56ad7094da6e8c9476b3515da3298e5bbd12573ed248002c1d4bc73",
+          "bytes": 7284
+        },
+        {
+          "path": "assets/bakery/piping-bag-2.webp",
+          "sha256": "2a76a0a8a03edaa8c770d8f5ba619a2499fbacc8f3dc0b02ddb562221a71caa7",
+          "bytes": 7206
+        },
+        {
+          "path": "assets/bakery/flour-sack-1.webp",
+          "sha256": "a98244bcae7d87067221d1374f7734182dd54b9fee9db4005cb80fd71e7fe0de",
+          "bytes": 9516
+        },
+        {
+          "path": "assets/bakery/flour-sack-2.webp",
+          "sha256": "23fe7759ebbfed1dc6b6f3ac0069eddf5d52d04e1c94f660ee4134ccc8c94210",
+          "bytes": 10296
+        },
+        {
+          "path": "assets/bakery/mixing-bowl-1.webp",
+          "sha256": "aeadf21226c29e58e1e6448bf61c4b8679cabd54bfda191ce9a0d7b9dba45f6c",
+          "bytes": 8218
+        },
+        {
+          "path": "assets/bakery/mixing-bowl-2.webp",
+          "sha256": "971352e6dcf11766c56e6a6d106a324b5ba94c89e0f7e31f90c748c3762477ae",
+          "bytes": 8886
+        },
+        {
+          "path": "assets/bakery/pastry-brush-1.webp",
+          "sha256": "62d037d2270844d3956eb56f5f57da8e7f569e6a082e71a7a0e36ad53ea3a564",
+          "bytes": 8168
+        },
+        {
+          "path": "assets/bakery/pastry-brush-2.webp",
+          "sha256": "b4fba9e2b4548a0f78bfab79e5246cbe97be51c350085fce6262a16a56a94901",
+          "bytes": 7642
+        }
+      ]
+    },
+    {
+      "themeId": "toy-shop",
+      "provider": "Higgsfield",
+      "model": "gpt_image_2_5 flare",
+      "jobId": "e177d76e-c9ee-46cc-88c9-e7536e0bbbc3",
+      "sourceAtlasSha256": "5be926b53d03ec5887b87f74b360e87591bc744c174602f74e70b173ea7f727f",
+      "sprites": [
+        {
+          "path": "assets/toy-shop/toy-train-1.webp",
+          "sha256": "ac2795365d84ea9b1d78830b09629da2e3c83939d874680f2deb2745c764630a",
+          "bytes": 12202
+        },
+        {
+          "path": "assets/toy-shop/toy-train-2.webp",
+          "sha256": "180a6eca2ae4871747410b506c82c8755b0dafbfea7c5052cb85bac4afc74876",
+          "bytes": 12826
+        },
+        {
+          "path": "assets/toy-shop/toy-rocket-1.webp",
+          "sha256": "4630a9abd7a8571032211733dbcb8be94030344b4c17ad6db52afd9e1830fb74",
+          "bytes": 9780
+        },
+        {
+          "path": "assets/toy-shop/toy-rocket-2.webp",
+          "sha256": "de2e7af33ec410c0098d70077a654c51c74d0147e7d56a1eba8712a1d80fa2f3",
+          "bytes": 9952
+        },
+        {
+          "path": "assets/toy-shop/toy-drum-1.webp",
+          "sha256": "86722069eac657e8c188491155128f6ca21f6729e303e3f880607960b3dfe8e4",
+          "bytes": 12956
+        },
+        {
+          "path": "assets/toy-shop/toy-drum-2.webp",
+          "sha256": "f838a3db7b6da1207c181bbb5d82199dae95e7b10e3bc7affd64e560b0d8e876",
+          "bytes": 13734
+        },
+        {
+          "path": "assets/toy-shop/xylophone-1.webp",
+          "sha256": "7ca90e0c226456b62bd4788fe195f3823b525d8b46d10fbda33d956ba5d179c0",
+          "bytes": 9188
+        },
+        {
+          "path": "assets/toy-shop/xylophone-2.webp",
+          "sha256": "57d888f0adca98d46e75f51f53143d51328e7206c23c5bb037a26d144f6a1b6b",
+          "bytes": 8668
+        },
+        {
+          "path": "assets/toy-shop/block-tower-1.webp",
+          "sha256": "3328cb12d769c3d3c7a5d8e92492e9081eda6512da30d356c66765b5ff2c5dae",
+          "bytes": 8992
+        },
+        {
+          "path": "assets/toy-shop/block-tower-2.webp",
+          "sha256": "c96736513aa219cbb4ebf5c89380f2363c3265917b1d50b5ccf3cf8c310ef1ee",
+          "bytes": 6822
+        },
+        {
+          "path": "assets/toy-shop/yo-yo-1.webp",
+          "sha256": "47ca99021e3709873a8d8e1878f4b0238cf38b2f74201158c52d09a56996a6f4",
+          "bytes": 12798
+        },
+        {
+          "path": "assets/toy-shop/yo-yo-2.webp",
+          "sha256": "e57d7661bdc56c713a9620c4a98d7f15ac5980e1316af06fa2136467985ea47d",
+          "bytes": 12750
+        },
+        {
+          "path": "assets/toy-shop/toy-boat-1.webp",
+          "sha256": "b100749c75d7b73da6f59310985109cd9116d488d8e419143c324f4b71b10483",
+          "bytes": 9426
+        },
+        {
+          "path": "assets/toy-shop/toy-boat-2.webp",
+          "sha256": "868c94774e3ef7e48987fa17e692671b13cf30c8e3e9a23eb6122c5d6fc338ea",
+          "bytes": 10242
+        },
+        {
+          "path": "assets/toy-shop/play-ball-1.webp",
+          "sha256": "5a60d0771a930dffb1d6d966e56c37c4fb2d154b9972d9961e0385f683784569",
+          "bytes": 11354
+        },
+        {
+          "path": "assets/toy-shop/play-ball-2.webp",
+          "sha256": "dc12bf7090e73dade5d69039c1ab8e4f10c77c6c6b8eee662ad685d39c9b09f9",
+          "bytes": 10696
+        }
+      ]
+    },
+    {
+      "themeId": "kitchen",
+      "provider": "Higgsfield",
+      "model": "gpt_image_2_5 flare",
+      "jobId": "015137d2-9f5d-420c-974f-a2ddbd6e7d1f",
+      "sourceAtlasSha256": "912b279a96112e1d9710279a2c0ae2d6cae8867fc89fbe511f6e3b0f80e8d533",
+      "sprites": [
+        {
+          "path": "assets/kitchen/frying-pan-1.webp",
+          "sha256": "3bb03d3b87841af149acbf810d8cb25efb6e101e606e74dcd0b451e73521b114",
+          "bytes": 7660
+        },
+        {
+          "path": "assets/kitchen/frying-pan-2.webp",
+          "sha256": "b7adce42b952ae08a6a67f626feee76c8d9ef2564b7edfd3ed0ed06184c2f421",
+          "bytes": 7124
+        },
+        {
+          "path": "assets/kitchen/dinner-plate-1.webp",
+          "sha256": "166d848cd7768b081c8674405e431fe53063a6406bd6fb0fecdb5fb8fba86b93",
+          "bytes": 12716
+        },
+        {
+          "path": "assets/kitchen/dinner-plate-2.webp",
+          "sha256": "ec6169a7cb5db1d2a41c0ac49fb2e9e0608d59122cdaa51cf34116206d8162d9",
+          "bytes": 11568
+        },
+        {
+          "path": "assets/kitchen/blender-1.webp",
+          "sha256": "10222fc2bd9a4db0c888eb9df1b187c43cd5aa02bfc15077feb215bd13300955",
+          "bytes": 8774
+        },
+        {
+          "path": "assets/kitchen/blender-2.webp",
+          "sha256": "ac291d6f76b36e659aacdf5c594602b9969b8c3844cfe43f7c56576afcadbbde",
+          "bytes": 9264
+        },
+        {
+          "path": "assets/kitchen/spatula-1.webp",
+          "sha256": "177e87970b05bb0a9d78e65942c0094f7aabab3343e5546bd93b1a0a4f8038e2",
+          "bytes": 8536
+        },
+        {
+          "path": "assets/kitchen/spatula-2.webp",
+          "sha256": "c709f4feec19cb4e700621f183d5104ee3f89b3bd3aa319cce761881f5fb0a95",
+          "bytes": 6442
+        },
+        {
+          "path": "assets/kitchen/chef-knife-1.webp",
+          "sha256": "35b999090628ff9b6e69c3fac742966509590cad26cf588e27e00fcd6f6a0a4b",
+          "bytes": 6006
+        },
+        {
+          "path": "assets/kitchen/chef-knife-2.webp",
+          "sha256": "005341941021aff78ba1b7aaea0e12f695691cc02d752e75f156e729fdf4cdeb",
+          "bytes": 5900
+        },
+        {
+          "path": "assets/kitchen/lemon-1.webp",
+          "sha256": "b8cee440765113b7bcaaeb9bda41352699f7d9fc8160ae73b80238136aab0d8f",
+          "bytes": 11664
+        },
+        {
+          "path": "assets/kitchen/lemon-2.webp",
+          "sha256": "8f527354d2ca6e8a4eaac62bd293117f7a5ec8716769f4cd0a83575d164c9f7c",
+          "bytes": 12076
+        },
+        {
+          "path": "assets/kitchen/pepper-mill-1.webp",
+          "sha256": "a752cece511e3afd2625f63430dacdc1f0dafebd0314fc15080bf66c487a88af",
+          "bytes": 7030
+        },
+        {
+          "path": "assets/kitchen/pepper-mill-2.webp",
+          "sha256": "6e97b7f41a5f1192c8981f88bbba0dbb58036eb9daf8d1e662869bf4a510ceb4",
+          "bytes": 6824
+        },
+        {
+          "path": "assets/kitchen/cooking-pot-1.webp",
+          "sha256": "ddd97626e3e83dee2b8785786312443f490ec49440407edb48aa87cd106ef850",
+          "bytes": 8704
+        },
+        {
+          "path": "assets/kitchen/cooking-pot-2.webp",
+          "sha256": "aab9b35332ba7c3192ac3d58bad524f69115cdb53722899745b8b2d784c6499e",
+          "bytes": 8760
+        }
+      ]
+    },
+    {
+      "themeId": "garden-shop",
+      "provider": "Higgsfield",
+      "model": "gpt_image_2_5 flare",
+      "jobId": "61e60d5c-0c7d-48fb-ba0e-3a0c8170d065",
+      "sourceAtlasSha256": "dde1734ee9e7bf5f05dab26ed3c568b34dc5964380cd48da919e34ac48d15d8a",
+      "sprites": [
+        {
+          "path": "assets/garden-shop/garden-boot-1.webp",
+          "sha256": "b8dfb224b0f22819dc26fd6f3740fd839d3ba0c1c6e776b34acb7ef0b0699ddd",
+          "bytes": 9542
+        },
+        {
+          "path": "assets/garden-shop/garden-boot-2.webp",
+          "sha256": "4157978f36a49c9944cb5e9a56ded16ff4c4e7aad67866323525d94170dc5ffd",
+          "bytes": 10386
+        },
+        {
+          "path": "assets/garden-shop/garden-rake-1.webp",
+          "sha256": "4843c78586926923fab5b721626c5a18620816e51e9c48db4350e04b74fcd1db",
+          "bytes": 8734
+        },
+        {
+          "path": "assets/garden-shop/garden-rake-2.webp",
+          "sha256": "2b3ae826ac236100df77b7b0678c30e30dd856de54d7400048851b671800a193",
+          "bytes": 8220
+        },
+        {
+          "path": "assets/garden-shop/seedling-tray-1.webp",
+          "sha256": "8f1cfc899b0f0bad92307d4ca3ab2e8a87e8556ab07a38622295c24442ff87b8",
+          "bytes": 12672
+        },
+        {
+          "path": "assets/garden-shop/seedling-tray-2.webp",
+          "sha256": "fd6df03065c67476b3775daa2b1ae2f9c4b1046eeac081c48e472f4b1c98cd10",
+          "bytes": 14114
+        },
+        {
+          "path": "assets/garden-shop/wheelbarrow-1.webp",
+          "sha256": "32040376f89a14b9b32aaf8c4e5720915ffc03bca9082c404224be735fe961ad",
+          "bytes": 10700
+        },
+        {
+          "path": "assets/garden-shop/wheelbarrow-2.webp",
+          "sha256": "93da9c6e98764da94453eaa0fc65c4ed5655f797f995932f8a29eeec5080b9ea",
+          "bytes": 10368
+        },
+        {
+          "path": "assets/garden-shop/garden-twine-1.webp",
+          "sha256": "9cb7ec1cac7b6861d84e1032588c2d720e057d43bcb019c8e14b824a10159e3a",
+          "bytes": 15568
+        },
+        {
+          "path": "assets/garden-shop/garden-twine-2.webp",
+          "sha256": "de7b793f221e90de2c4381903f2e4d63a3c3aa3b77128e4438b4a6caad297e1a",
+          "bytes": 14036
+        },
+        {
+          "path": "assets/garden-shop/kneeling-pad-1.webp",
+          "sha256": "cdda826f18e875bf4f19deb1c7e455928b88517a88e4b50c945fc87f7c2054ac",
+          "bytes": 9766
+        },
+        {
+          "path": "assets/garden-shop/kneeling-pad-2.webp",
+          "sha256": "317c4804df29c7096c1e596a7f5fce61b7b90b24a18a744f666a2c9af33d862e",
+          "bytes": 9362
+        },
+        {
+          "path": "assets/garden-shop/empty-planter-1.webp",
+          "sha256": "351ea1ca1026d3674ed4341be3b66b29836cdbcb09d4f56ca7642f8e726becbc",
+          "bytes": 11388
+        },
+        {
+          "path": "assets/garden-shop/empty-planter-2.webp",
+          "sha256": "d5e40cb1a73d9f9f8dc1834041fd2fd14be0b6a213bea7e7e4e0328293b77d4e",
+          "bytes": 14944
+        },
+        {
+          "path": "assets/garden-shop/birdhouse-1.webp",
+          "sha256": "d2c1b6fda45d31269e0af86f2c9e86073a62cf043c1fae0624e8521d943c6b0c",
+          "bytes": 10130
+        },
+        {
+          "path": "assets/garden-shop/birdhouse-2.webp",
+          "sha256": "c5f35b0036bd8565db1ba053db8162289a0c3ed5334a0558f2a77165881ffc46",
+          "bytes": 9796
+        }
+      ]
+    },
+    {
+      "themeId": "lost-property",
+      "provider": "Higgsfield",
+      "model": "nano_banana_3",
+      "jobId": "98a7d916-bcef-4697-b670-4b7bb737fef7",
+      "sourceAtlasSha256": "de9d4e59128435fdd25d44c6fa6ac8a1fb34d99ba6d08f914b5554f889b7fb61",
+      "sprites": [
+        {
+          "path": "assets/lost-property/wallet-1.webp",
+          "sha256": "d0520c1c5a7feec8537c47535b2c5bd73ce817b264b15561b7403accfc6708db",
+          "bytes": 14684
+        },
+        {
+          "path": "assets/lost-property/wallet-2.webp",
+          "sha256": "e18d556d232a72b95369fe21425f3cf7e0b457013212bef5113cb94d5ddf35c4",
+          "bytes": 39538
+        },
+        {
+          "path": "assets/lost-property/eyeglasses-1.webp",
+          "sha256": "65bf85df4bd08edeca66ed0b30b6db2fd7159ae3484179807b496a95e75ac251",
+          "bytes": 20488
+        },
+        {
+          "path": "assets/lost-property/eyeglasses-2.webp",
+          "sha256": "7cdb451d612ce488b671f72f7fb4ac8f219096deac9d425e735996e1fc5bdf5f",
+          "bytes": 19806
+        },
+        {
+          "path": "assets/lost-property/hat-1.webp",
+          "sha256": "90a98b07690d7a097d0786b1114b7745dd669126dfd73942088b40a0e68bf490",
+          "bytes": 10124
+        },
+        {
+          "path": "assets/lost-property/hat-2.webp",
+          "sha256": "ba000b08a0b87d9115c97d06f5b301dba243a91c5f81c6a12d88528cf641b496",
+          "bytes": 10622
+        },
+        {
+          "path": "assets/lost-property/shoe-1.webp",
+          "sha256": "13452078ae4c8226da78603aae98ee5382d996ea02d17d15bd8ea5f92f69ec81",
+          "bytes": 31034
+        },
+        {
+          "path": "assets/lost-property/shoe-2.webp",
+          "sha256": "b7b755e325a6bb392179b6f07d93e498349b629b10beedaff2daa0d311449dbd",
+          "bytes": 34940
+        },
+        {
+          "path": "assets/lost-property/water-bottle-1.webp",
+          "sha256": "92683c53fe8bfe66a778d84a421ff220033f7b4622f02fd98dc90cb05f07aace",
+          "bytes": 5760
+        },
+        {
+          "path": "assets/lost-property/water-bottle-2.webp",
+          "sha256": "b76423a6af9060201a6d0909b8d9fa926f70e7ad173765efd3271ceb27923250",
+          "bytes": 21658
+        },
+        {
+          "path": "assets/lost-property/wristwatch-1.webp",
+          "sha256": "0b1a15013f6db947a832bf95b81556452125637bfa99854b93b61374875b71cd",
+          "bytes": 38796
+        },
+        {
+          "path": "assets/lost-property/wristwatch-2.webp",
+          "sha256": "577f3e62898ef7f0d6300755dac76d16eb36d79f7a469413b6fe91b3bbccc86f",
+          "bytes": 15060
+        },
+        {
+          "path": "assets/lost-property/keyring-1.webp",
+          "sha256": "ed99aec2e24a05f693fe9b35d1a2100c965b804ac1c8456820777971b7c29177",
+          "bytes": 12204
+        },
+        {
+          "path": "assets/lost-property/keyring-2.webp",
+          "sha256": "176dd3799b815cd39f699eafa76556d0895a6e3d66e397bdbd37be6aecb4cfef",
+          "bytes": 35484
+        },
+        {
+          "path": "assets/lost-property/scarf-1.webp",
+          "sha256": "8cfc1851fab9d491b750b91e91ee7cbd588c15f059dc6e83f05ca5aa49f8451a",
+          "bytes": 38684
+        },
+        {
+          "path": "assets/lost-property/scarf-2.webp",
+          "sha256": "8320880e151623def560dfb2548e6397969227000e60924992784a9ae569b209",
+          "bytes": 37452
+        }
+      ]
+    },
+    {
+      "themeId": "holiday",
+      "provider": "Higgsfield",
+      "model": "nano_banana_3",
+      "jobId": "79665aa7-f72f-46b2-9a55-ecf2accc88a9",
+      "sourceAtlasSha256": "f295123cdf82df0f8d390004f29663cd2c5f5d6329f6463fa83d0713d8609852",
+      "sprites": [
+        {
+          "path": "assets/holiday/stocking-1.webp",
+          "sha256": "b09bfd445d3614630a83f77137abbfde2e1e340022300340fd9efd15db520b18",
+          "bytes": 25484
+        },
+        {
+          "path": "assets/holiday/stocking-2.webp",
+          "sha256": "fd19d96d48671937c26508f6be329c7ad24ed3871752ec00f86fb52e4ec5b79c",
+          "bytes": 24692
+        },
+        {
+          "path": "assets/holiday/reindeer-1.webp",
+          "sha256": "56834e37048ddb72cf06f63d347ac9dbf294713eda5dcf26e2f6c2ccb66592e8",
+          "bytes": 27400
+        },
+        {
+          "path": "assets/holiday/reindeer-2.webp",
+          "sha256": "166ea46a28a96030323080df45354af9b73bf01ac53cae825cef2ccff5a70253",
+          "bytes": 28320
+        },
+        {
+          "path": "assets/holiday/wreath-1.webp",
+          "sha256": "ceaca9c42f4ff1ece4004136231752f4793ce30de58a4e4478cace6217b94890",
+          "bytes": 56736
+        },
+        {
+          "path": "assets/holiday/wreath-2.webp",
+          "sha256": "feab2d203722958ee98c3d509476f74b4ff6abe71887846fb78bdcc858fc22c5",
+          "bytes": 54802
+        },
+        {
+          "path": "assets/holiday/pinecone-1.webp",
+          "sha256": "653c0867f59ecc1dab29ca2e1072e267c457245a71fbc7d624c999ae1ca4cc20",
+          "bytes": 41348
+        },
+        {
+          "path": "assets/holiday/pinecone-2.webp",
+          "sha256": "83703de35cadf95dedede420a15a2e9745824011565d78e5be888f2958b898c4",
+          "bytes": 41482
+        },
+        {
+          "path": "assets/holiday/gingerbread-house-1.webp",
+          "sha256": "4790515d3d0b5ae82882db224d8261881954577390301034129a50c5efdcbf9d",
+          "bytes": 51594
+        },
+        {
+          "path": "assets/holiday/gingerbread-house-2.webp",
+          "sha256": "24012d04e0c21c77c0c00af3fcc395fcd7ad85eecce63584e76c54cebb817094",
+          "bytes": 50360
+        },
+        {
+          "path": "assets/holiday/snowglobe-1.webp",
+          "sha256": "44a66ce98bf934f1265b5b7d2febfbe7cf0f2e3990bbbe615561f8a156cd4016",
+          "bytes": 41542
+        },
+        {
+          "path": "assets/holiday/snowglobe-2.webp",
+          "sha256": "8281c51ac86662b6d181233b8ce20f526c99f54ba10c3b37780cd4a4996de8d8",
+          "bytes": 14482
+        },
+        {
+          "path": "assets/holiday/snowman-1.webp",
+          "sha256": "ce40ebba02f77f892e310a56bfcc0015b68ab62f3d249c2a3f6e2406512789c5",
+          "bytes": 10170
+        },
+        {
+          "path": "assets/holiday/snowman-2.webp",
+          "sha256": "a1775fd76df6f3692d88bf3aa338f83fb83ad5c5626d7ddcc546f807c4d7a092",
+          "bytes": 28064
+        },
+        {
+          "path": "assets/holiday/nutcracker-1.webp",
+          "sha256": "ac46a3fad0423fa60cce73c73db132622e304a23b399be314b22bff02a4df7a9",
+          "bytes": 21354
+        },
+        {
+          "path": "assets/holiday/nutcracker-2.webp",
+          "sha256": "3a8d4d3f31b0db768f19e113966080c292754fafb104526db8c8248f95e5b30d",
+          "bytes": 20332
+        }
+      ]
+    },
+    {
+      "themeId": "music-studio",
+      "provider": "Higgsfield",
+      "model": "nano_banana_3",
+      "jobId": "896c0f31-c43a-43c3-8cf9-4a4952a569da",
+      "sourceAtlasSha256": "96ca07c7e446480613b6d2cb98439f692b2cc18396571486f65938db784f9aba",
+      "sprites": [
+        {
+          "path": "assets/music-studio/violin-1.webp",
+          "sha256": "7a32c4513fc9d035a2cb81d2220877609d0711f8931a490e045860a091975338",
+          "bytes": 24110
+        },
+        {
+          "path": "assets/music-studio/violin-2.webp",
+          "sha256": "a5ac6b90da6464dd4c4f5bab75821a5bd13bdfc7a8917c1daf58f5061b972933",
+          "bytes": 25202
+        },
+        {
+          "path": "assets/music-studio/saxophone-1.webp",
+          "sha256": "beb63a96dc5c47384291c5e2cde90b1c659f935f51a55a2cb163bd09c839be22",
+          "bytes": 23266
+        },
+        {
+          "path": "assets/music-studio/saxophone-2.webp",
+          "sha256": "6259bc492c270669bddeacdbef48a05b40b34dbc8174b03aaa7783c80de355cc",
+          "bytes": 21768
+        },
+        {
+          "path": "assets/music-studio/tambourine-1.webp",
+          "sha256": "ec5b9afe9e97ccde7b82c7352b6e5c4e7a46918b6b0340b4164bd8fb219f4b2b",
+          "bytes": 12570
+        },
+        {
+          "path": "assets/music-studio/tambourine-2.webp",
+          "sha256": "ff062d6b21cd605c15b666882c7a7bd436aad9ea3dc143051ac8ec1c8a020e4d",
+          "bytes": 39312
+        },
+        {
+          "path": "assets/music-studio/sheet-music-1.webp",
+          "sha256": "b04ef2932e91908139f4f788d72d3a161987bf4e601ca91bd0e63902277387fc",
+          "bytes": 13758
+        },
+        {
+          "path": "assets/music-studio/sheet-music-2.webp",
+          "sha256": "6b00c33cf9ef882fb4b63ee0b3ec2c2ce556eb2476e81bc70aafa2edf370b411",
+          "bytes": 13548
+        },
+        {
+          "path": "assets/music-studio/boombox-1.webp",
+          "sha256": "894384b237ffcc51a667c71b386b8347879e20af40417ddc310da1a9e1c2c3cc",
+          "bytes": 45196
+        },
+        {
+          "path": "assets/music-studio/boombox-2.webp",
+          "sha256": "0614b266b78c2a4e69f22c42fff3b42de13fe46f3481970accf875908c59548b",
+          "bytes": 45962
+        },
+        {
+          "path": "assets/music-studio/trumpet-1.webp",
+          "sha256": "16b090e359e2aec8ce90c2576a7034a0505f82397829e7d57d27ce727d930488",
+          "bytes": 26844
+        },
+        {
+          "path": "assets/music-studio/trumpet-2.webp",
+          "sha256": "3aad7b6c20b7b255eb0a063783dca1d3d7117f24d12dc87d9946ed22c475efbb",
+          "bytes": 12844
+        },
+        {
+          "path": "assets/music-studio/maracas-1.webp",
+          "sha256": "590666640a80c87d0dd1728f8b5638adf2a612bbfdf5a17dd696051eba6cd27a",
+          "bytes": 36928
+        },
+        {
+          "path": "assets/music-studio/maracas-2.webp",
+          "sha256": "c64dbf07e82a15e32405ec1495ae56bb68735540226d52b942b2c4890319f6e2",
+          "bytes": 39166
+        },
+        {
+          "path": "assets/music-studio/flute-1.webp",
+          "sha256": "55736c64cd3c8873d5a87a20a66fc2813e8f7aae30e973a7c93d296f045ac7de",
+          "bytes": 7192
+        },
+        {
+          "path": "assets/music-studio/flute-2.webp",
+          "sha256": "702762fdac4762f3c44e37374572348b31b1d10419277e3625486d07e18f91e7",
+          "bytes": 7130
+        }
+      ]
+    }
+  ]
+}

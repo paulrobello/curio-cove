@@ -13,6 +13,7 @@ import type {
 	ThemeDefinition,
 } from "./contracts";
 import { scenes, validateScenes } from "./scenes";
+import { serialQuotaSeed } from "./contracts";
 import { SPRITE_MASKS } from "./sprite-masks";
 
 export const BASE_CAPACITY = 5;
@@ -24,7 +25,7 @@ export const MAX_HISTORY = 20;
 const BOARD_WIDTH = 960;
 const BOARD_HEIGHT = 1440;
 const ENGINE_VERSION = "cc4";
-const SCENE_ENGINE_VERSION = "cc9";
+const SCENE_ENGINE_VERSION = "cc10";
 const ACTIVE_BASKETS = 3;
 
 type Random = () => number;
@@ -121,7 +122,7 @@ export function completionReward(levelNumber: number): number {
 }
 
 export function usesSerialQuotas(level: LevelDefinition): boolean {
-	return level.seed.startsWith("cc9:");
+	return serialQuotaSeed(level.seed);
 }
 
 function pendingBaskets(level: LevelDefinition, state: Snapshot): Quota[] {
@@ -514,15 +515,33 @@ function makeQuotas(
 		const sizes = Array.from({ length: quotaCount }, (_, i) =>
 			i < total - 4 * quotaCount ? 5 : 4,
 		);
-		const availableTypes = [...types];
+		// Vary the assortment, not just the colours. Large catalogs rotate
+		// a seeded selection of at least 12 genuine categories, so later rooms
+		// do not keep presenting exactly the same collection of objects.
+		const roomCount = Math.min(
+			types.length,
+			quotaCount,
+			14 + Number(random() < 0.5),
+		);
+		const candidates = [...types];
+		const roomTypes: ItemType[] = [];
+		while (roomTypes.length < roomCount) {
+			roomTypes.push(
+				requireValue(
+					candidates.splice(integer(random, 0, candidates.length - 1), 1)[0],
+					"Missing room category",
+				),
+			);
+		}
+		const availableTypes = [...roomTypes];
 		const quotas: Quota[] = [];
 		for (let i = 0; i < quotaCount; i++) {
-			if (!availableTypes.length) availableTypes.push(...types);
+			if (!availableTypes.length) availableTypes.push(...roomTypes);
 			// Shuffle each full round of categories; defer consecutive repeats
 			// where an alternative exists. Refilling additionally forbids
 			// duplicate active categories regardless of player order.
 			const recent = new Set(
-				quotas.slice(-Math.min(types.length - 1, 3)).map((q) => q.typeId),
+				quotas.slice(-Math.min(roomTypes.length - 1, 3)).map((q) => q.typeId),
 			);
 			const eligible = availableTypes.filter((t) => !recent.has(t.typeId));
 			const type = choose(random, eligible.length ? eligible : availableTypes);
@@ -1420,8 +1439,13 @@ const OBJECT_SCALE: Readonly<Record<string, number>> = {
 	cassette: 0.95,
 };
 
-function authoredSize(item: BoardItem, base: number, random: Random): number {
-	const factor = OBJECT_SCALE[item.typeId] ?? 1.25;
+function authoredSize(
+	item: BoardItem,
+	base: number,
+	random: Random,
+	type?: ItemType,
+): number {
+	const factor = type?.sizeScale ?? OBJECT_SCALE[item.typeId] ?? 1.25;
 	// Independent within-category size variance, with occasional oversized
 	// versions like a thick notebook or particularly large gift.
 	const variation = 0.81 + random() * 0.42;
@@ -1512,12 +1536,14 @@ function sampleScenePlacement(
 	placed: readonly BoardItem[],
 	silhouettes: ReadonlyMap<string, Silhouette>,
 	random: Random,
-	preferredCover?: BoardItem,
+	preferredCovers: readonly BoardItem[] = [],
+	openingTop = false,
 	fallback = false,
 ): SceneCandidate {
 	// Deliberately permit more readable physical overlap with unlike items.
 	// All objects still compete over whole surfaces rather than piles.
-	const looseOverlap = !!preferredCover || random() < 0.55;
+	const looseOverlap =
+		preferredCovers.length > 0 || (!openingTop && random() < 0.55);
 	const desiredSpacing = looseOverlap
 		? 0.65 + random() * 0.32
 		: 1.1 + random() * 0.5;
@@ -1528,7 +1554,11 @@ function sampleScenePlacement(
 	for (let pass = 0; pass < 2 && (!best || best.coverage > 0.4); pass++) {
 		for (const zone of plan.zones) {
 			const full = zone.items.length >= zone.target;
-			if (pass === 0 ? full : !full) continue;
+			const localCovers = preferredCovers.filter((cover) =>
+				zone.items.includes(cover),
+			);
+			const pairZone = localCovers.length > 0;
+			if (pass === 0 ? full && !pairZone : !full) continue;
 			const width = zone.bounds.maxX - zone.bounds.minX;
 			const height = zone.bounds.maxY - zone.bounds.minY;
 			const maxSize = Math.floor(
@@ -1559,15 +1589,14 @@ function sampleScenePlacement(
 				(other) =>
 					other.typeId === item.typeId && other.variant === item.variant,
 			).length;
-			const pairZone = preferredCover && zone.items.includes(preferredCover);
 			const anchors = pairZone
-				? [preferredCover]
+				? localCovers
 				: looseOverlap
 					? zone.items.filter((other) => other.typeId !== item.typeId)
 					: [];
 			for (
 				let attempt = 0;
-				attempt < (pairZone ? 96 : fallback ? 110 : 34);
+				attempt < (pairZone ? 144 : fallback ? 110 : 34);
 				attempt++
 			) {
 				// Uniform random sampling without a grid or centre bias:
@@ -1580,7 +1609,7 @@ function sampleScenePlacement(
 					const angle = random() * Math.PI * 2;
 					const radius =
 						((anchor.size + probe.size) / 2) *
-						((pairZone ? 0.43 : 0.54) + random() * 0.38);
+						(pairZone ? 0.22 + random() * 0.61 : 0.54 + random() * 0.38);
 					x = Math.round(anchor.x + Math.cos(angle) * radius);
 					y = Math.round(anchor.y + Math.sin(angle) * radius);
 					if (pairZone) {
@@ -1601,20 +1630,21 @@ function sampleScenePlacement(
 					plan.dimensions.height,
 				);
 				for (const other of placed) {
-					const d = distance(point, other) / ((point.size + other.size) / 2);
+					const separation = distance(point, other);
+					const d = separation / ((point.size + other.size) / 2);
 					nearest = Math.min(nearest, d);
 					// Repel from already dense local patches using the absolute
 					// scene scale rather than the object's tiny/huge square.
-					const local = distance(point, other) / (plan.sizeBase * 2.8);
+					const local = separation / (plan.sizeBase * 2.8);
 					neighborhood += Math.max(0, 1 - local);
 					if (other.typeId === point.typeId) {
 						// Spread like categories by world distance even if they
 						// happen to be small. Relative spacing alone clusters buttons.
 						const categoryDistance =
-							distance(point, other) /
+							separation /
 							Math.max(plan.sizeBase * 1.12, (point.size + other.size) / 2);
 						matching = Math.min(matching, categoryDistance);
-						const absolute = distance(point, other) / sceneShort;
+						const absolute = separation / sceneShort;
 						categoryWorld = Math.min(categoryWorld, absolute);
 						if (other.variant === point.variant) {
 							identical = Math.min(identical, categoryDistance);
@@ -1628,11 +1658,43 @@ function sampleScenePlacement(
 						: 0;
 				const naturalOverlap =
 					looseOverlap && coverage > 0.08 && coverage < 0.34 ? 2.6 : 0;
+				// A small preference for multi-layered, genuinely intersecting
+				// unlike shapes keeps the clutter from becoming only side-by-side
+				// pairs. Visibility remains the hard priority.
+				let deepBonus = 0;
+				if (
+					looseOverlap &&
+					!openingTop &&
+					rows &&
+					coverage > 0.15 &&
+					coverage < 0.36
+				) {
+					const lower = silhouette(point, rows);
+					let covers = 0;
+					for (const upperItem of placed) {
+						if (
+							upperItem.typeId === point.typeId ||
+							distance(point, upperItem) >=
+								spriteRadius(point.size) + spriteRadius(upperItem.size)
+						)
+							continue;
+						const upper = silhouettes.get(upperItem.id);
+						if (upper && silhouetteOverlap(lower, upper) && ++covers >= 2) {
+							deepBonus = 0.78;
+							break;
+						}
+					}
+				}
 				const pairBonus =
 					pairZone &&
 					coverage <= 0.4 &&
-					coveredFraction(point, rows, [preferredCover], silhouettes) >= 0.1
-						? 20
+					localCovers.some((cover) => {
+						const upper = silhouettes.get(cover.id);
+						return rows && upper
+							? silhouetteOverlap(silhouette(point, rows), upper)
+							: overlaps(point, cover);
+					})
+						? 24
 						: 0;
 				// Strong nearest-neighbor repulsion, especially for matching
 				// types/patterns, but saturating scores permit uneven spacing.
@@ -1649,7 +1711,11 @@ function sampleScenePlacement(
 					Math.max(0, coverage - 0.3) * 16 -
 					coverage * (looseOverlap ? 0.4 : 2.3) +
 					naturalOverlap +
-					pairBonus -
+					deepBonus +
+					pairBonus +
+					(openingTop
+						? Math.min(nearest, 3.0) * 3.5 + (zone.items.length === 0 ? 2.8 : 0)
+						: 0) -
 					sameZone * 0.9 -
 					exactZone * 0.74 -
 					(1 - probe.size / targetSize) * 10 -
@@ -1680,7 +1746,8 @@ function sampleScenePlacement(
 				placed,
 				silhouettes,
 				random,
-				preferredCover,
+				preferredCovers,
+				openingTop,
 				true,
 			);
 		throw new ScenePlacementError(
@@ -1701,13 +1768,17 @@ function layOutScene(
 	const typeMap = new Map(types.map((type) => [type.typeId, type]));
 	const silhouettes = new Map<string, Silhouette>();
 	const placed: BoardItem[] = [];
+	const openingTypes = new Set(
+		level.quotas.slice(0, ACTIVE_BASKETS).map((q) => q.typeId),
+	);
 	for (let index = 0; index < solution.length; index++) {
 		const item = requireValue(
 			byId.get(solution[index]!),
 			"Unknown witness item.",
 		);
-		const desiredSize = authoredSize(item, plan.sizeBase, random);
-		const tilt = UPRIGHT_TYPES.has(item.typeId) ? 12 : 38;
+		const type = typeMap.get(item.typeId);
+		const desiredSize = authoredSize(item, plan.sizeBase, random, type);
+		const tilt = (type?.upright ?? UPRIGHT_TYPES.has(item.typeId)) ? 12 : 38;
 		item.angle = integer(random, -tilt, tilt);
 		const path = typeMap.get(item.typeId)?.variants[item.variant];
 		const rows = path ? SPRITE_MASKS[path] : undefined;
@@ -1720,8 +1791,9 @@ function layOutScene(
 			silhouettes,
 			random,
 			index % 2 === 1 && openingPair(level, index)
-				? placed[index - 1]
-				: undefined,
+				? placed.filter((other) => !openingTypes.has(other.typeId))
+				: [],
+			index % 2 === 0 && !!openingPair(level, index),
 		);
 		Object.assign(item, { x, y, size, layer: level.items.length - index });
 		const shape = rows?.length === 16 ? silhouette(item, rows) : undefined;

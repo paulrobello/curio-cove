@@ -7,6 +7,8 @@ import type {
 	Snapshot,
 } from "./contracts";
 
+import { serialQuotaSeed } from "./contracts";
+
 export const SAVE_KEY = "curio-cove.save.v1";
 export const RECOVERY_KEY = `${SAVE_KEY}.recovery`;
 export const RESET_RECOVERY_KEY = `${SAVE_KEY}.before-reset`;
@@ -212,7 +214,7 @@ export function isLevelDefinition(value: unknown): value is LevelDefinition {
 	)
 		return false;
 	if (
-		value.seed.startsWith("cc9:") &&
+		serialQuotaSeed(value.seed) &&
 		value.quotas.some((q) => q.target < 4 || q.target > 5)
 	)
 		return false;
@@ -265,7 +267,7 @@ function validSnapshot(
 		"completed",
 		"hint",
 	];
-	const serial = level.seed.startsWith("cc9:");
+	const serial = serialQuotaSeed(level.seed);
 	if (serial) fields.push("pendingQuotas");
 	if (current) fields.push("history");
 	if (

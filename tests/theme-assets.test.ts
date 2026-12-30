@@ -7,6 +7,8 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { resolve, sep } from "node:path";
 import { themes } from "../src/themes";
+import {extraItems} from "../src/themes-extra";
+import manifest from "../docs/expanded-categories-assets.json";
 import { generateLevel, initialState, tapItem } from "../src/engine";
 
 const publicRoot = resolve("public") + sep;
@@ -30,7 +32,8 @@ describe("modular visual assets", () => {
       expect(theme.id).toMatch(/^[a-z0-9-]+$/);
       expect(themeIds.has(theme.id)).toBe(false);
       themeIds.add(theme.id);
-      expect(theme.items.length).toBeGreaterThanOrEqual(8);
+      expect(theme.items.length).toBeGreaterThanOrEqual(16);
+      expect(new Set(theme.items.map(item=>item.label.toLowerCase().trim())).size).toBe(theme.items.length);
       const background = getAsset(theme.background);
       expect(background.length).toBeLessThan(500_000);
       totalBytes += background.length;
@@ -40,15 +43,23 @@ describe("modular visual assets", () => {
         expect(types.has(item.typeId)).toBe(false);
         types.add(item.typeId);
         expect(item.label.trim()).not.toBe("");
+        if(item.sizeScale!==undefined){expect(item.sizeScale).toBeGreaterThanOrEqual(.72);expect(item.sizeScale).toBeLessThanOrEqual(2.5);}
+        if(item.upright!==undefined)expect(typeof item.upright).toBe("boolean");
         expect(item.variants.length).toBeGreaterThanOrEqual(2);
         for (const sprite of item.variants) {
           expect(paths.has(sprite)).toBe(false);
           paths.add(sprite);
           const data = getAsset(sprite);
           expect(data.length).toBeLessThan(100_000);
-          // VP8X extended format declares alpha in its feature bit field.
-          expect(data.subarray(12, 16).toString()).toBe("VP8X");
-          expect(data[20] & 0x10).toBe(0x10);
+          // Lossy+alpha (VP8X) and true lossless alpha (VP8L) are both
+          // valid WebP encodings. Check their actual alpha feature flags.
+          const encoding=data.subarray(12,16).toString();
+          if(encoding==="VP8X") expect(data[20]&0x10).toBe(0x10);
+          else {
+            expect(encoding).toBe("VP8L");
+            expect(data[20]).toBe(0x2f);
+            expect(data[24]&0x10).toBe(0x10);
+          }
           const hash = createHash("sha256").update(data).digest("hex");
           expect(shapes.has(hash)).toBe(false);
           shapes.add(hash);
@@ -57,10 +68,22 @@ describe("modular visual assets", () => {
       }
     }
     expect(themeIds.size).toBeGreaterThanOrEqual(11);
-    expect(paths.size).toBeGreaterThanOrEqual(256);
+    expect(paths.size).toBeGreaterThanOrEqual(432);
     // Keep the first offline bundle manageable. Split into optional caches
     // rather than silently shipping a huge prefetch to every phone.
     expect(totalBytes).toBeLessThan(15 * 1024 * 1024);
+  });
+
+  test("every expansion sprite is registered with its matching original generation and exact derivative hash",()=>{
+    const ids=new Set(manifest.themes.map(t=>t.themeId));
+    expect(ids.size).toBe(11);
+    for(const theme of manifest.themes){
+      expect(theme.sourceAtlasSha256).toMatch(/^[a-f0-9]{64}$/);
+      const paths=(extraItems[theme.themeId]??[]).flatMap(c=>c.variants);
+      expect(paths.length).toBe(16);
+      expect([...paths].sort()).toEqual(theme.sprites.map(s=>s.path).sort());
+      for(const sprite of theme.sprites)expect(createHash("sha256").update(getAsset(sprite.path)).digest("hex")).toBe(sprite.sha256);
+    }
   });
 
   // This sweep generates each board twice (176 generations across 11
@@ -87,5 +110,5 @@ describe("modular visual assets", () => {
         expect(state.completed).toBe(true);
       }
     }
-  }, 60_000);
+  }, 90_000);
 });

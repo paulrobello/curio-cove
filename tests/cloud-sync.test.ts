@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import priorRoom from "./fixtures/cc7-in-progress.json";
 import priorCc8 from "./fixtures/cc8-in-progress.json";
+import priorCc9 from "./fixtures/cc9-in-progress.json";
 import { generateLevel, initialState, tapItem } from "../src/engine";
 import { themes } from "../src/themes";
 import {
@@ -391,7 +392,7 @@ test("actual prior rooms and a partially filled serial request queue restore exa
 		state,
 		preferences: { appearance: "dark", musicVolume: 0.22, sfxVolume: 0.8 },
 	};
-	for (const candidate of [priorRoom, priorCc8, serialSave]) {
+	for (const candidate of [priorRoom, priorCc8, priorCc9, serialSave]) {
 		const remote = server();
 		const storage = memoryStorage();
 		if (!isSaveData(candidate)) throw new Error("Invalid save fixture");
