@@ -1,4 +1,12 @@
 import { basketPatterns } from "./basket-patterns";
+import {
+	basketAnchors,
+	planSortFlights,
+	rectOf,
+	SortFlightAnimator,
+	type FlightOrigin,
+	type FlightRect,
+} from "./sort-flights";
 import "./style.css";
 import { hasPwaUpdate, applyPwaUpdate } from "./pwa.ts";
 import { createBrowserInstall, type InstallPlatform } from "./install";
@@ -44,6 +52,20 @@ import { createCloud } from "./cloud";
 import { playSfx, startMusic, setAudioPreferences } from "./audio";
 
 const install = createBrowserInstall();
+const flightAnimator = new SortFlightAnimator();
+const reduceFlightMotion = matchMedia("(prefers-reduced-motion: reduce)");
+reduceFlightMotion.addEventListener("change", () => flightAnimator.cancel());
+window.addEventListener("resize", () => flightAnimator.cancel());
+window.visualViewport?.addEventListener("resize", () =>
+	flightAnimator.cancel(),
+);
+window.visualViewport?.addEventListener("scroll", () =>
+	flightAnimator.cancel(),
+);
+window.addEventListener("pagehide", () => flightAnimator.cancel());
+document.addEventListener("visibilitychange", () => {
+	if (document.hidden) flightAnimator.cancel();
+});
 // The game writer lock also protects the device-local stats record. A
 // secondary tab may read it, but never overwrite a newer lifetime total.
 const stats = createStats({
@@ -366,7 +388,7 @@ function baskets() {
 						`<img alt="" src="${esc(image(q.typeId, variant))}" draggable="false">`,
 				)
 				.join("");
-			return `<div role="group" class="basket basket-${i}" data-quota="${esc(q.typeId)}" aria-label="${label}, ${q.filled} of ${q.target}. ${patternLabel}"><div class="pattern-strip" aria-hidden="true">${thumbs}${more ? `<span class="pattern-more" title="${more} additional matching designs">+${more}</span>` : ""}</div><div class="basket-caption"><strong>${label}</strong><span class="quota-count">${q.filled}<i>/</i>${q.target}</span></div></div>`;
+			return `<div role="group" class="basket basket-${i}" data-quota="${esc(q.typeId)}" data-quota-id="${esc(q.id)}" aria-label="${label}, ${q.filled} of ${q.target}. ${patternLabel}"><div class="pattern-strip" aria-hidden="true">${thumbs}${more ? `<span class="pattern-more" title="${more} additional matching designs">+${more}</span>` : ""}</div><div class="basket-caption"><strong>${label}</strong><span class="quota-count">${q.filled}<i>/</i>${q.target}</span></div></div>`;
 		})
 		.join("");
 	if (!state.active.length)
@@ -382,7 +404,7 @@ function tray() {
 	e.innerHTML =
 		Array.from({ length: state.capacity }, (_, i) => {
 			const it = itemMap.get(state.held[i]);
-			return `<div class="slot${it ? " occupied" : ""}" aria-label="${it ? encodeName(it.typeId) : "Empty holding slot"}">${it ? `<img src="${esc(image(it.typeId, it.variant))}" alt="${encodeName(it.typeId)}">` : '<i aria-hidden="true"></i>'}</div>`;
+			return `<div class="slot${it ? " occupied" : ""}"${it ? ` data-held-item="${esc(it.id)}"` : ""} aria-label="${it ? encodeName(it.typeId) : "Empty holding slot"}">${it ? `<img src="${esc(image(it.typeId, it.variant))}" alt="${encodeName(it.typeId)}">` : '<i aria-hidden="true"></i>'}</div>`;
 		}).join("") +
 		(state.capacity < MAX_CAPACITY
 			? `<button class="slot add-slot" id="add-slot" title="Add a holding slot" aria-label="Add an extra holding slot for ${OVERFLOW_COST} coins">${ico("plus")}</button>`
@@ -1162,6 +1184,9 @@ function resetBoard() {
 	updateViewport(true);
 }
 function paint() {
+	// A new move, Undo, restart or synchronized save invalidates old visual
+	// destinations. Never let a delayed tray sprite land in a different room.
+	flightAnimator.cancel();
 	renderHeader();
 	baskets();
 	pieces();
@@ -1204,7 +1229,40 @@ function accept(r: MoveResult, it?: BoardItem) {
 	}
 	const before = state;
 	const keyPick = !!it && tileNodes.get(it.id)?.matches(":focus-visible");
-	const from = it ? tileNodes.get(it.id)?.getBoundingClientRect() : null;
+	const transfers = r.transfers || [];
+	const drained = transfers.filter(
+		(transfer) => transfer.source === "tray",
+	).length;
+	const animate =
+		transfers.length > 0 && !reduceFlightMotion.matches && !document.hidden;
+	// Capture live tray sprite and board centers BEFORE paint() removes their
+	// elements. The engine trace includes even replacement baskets that are
+	// completed in this same transaction and absent from the final DOM.
+	const origins = new Map<string, FlightOrigin>();
+	const previousBaskets = animate ? basketAnchors($("baskets")) : null;
+	if (animate) {
+		const heldNodes = new Map<string, HTMLElement>();
+		for (const node of $("tray").querySelectorAll<HTMLElement>(
+			"[data-held-item]",
+		)) {
+			if (node.dataset.heldItem) heldNodes.set(node.dataset.heldItem, node);
+		}
+		for (const transfer of transfers) {
+			const item = itemMap.get(transfer.itemId);
+			if (!item) continue;
+			const node =
+				transfer.source === "tray"
+					? heldNodes.get(item.id)?.querySelector("img")
+					: tileNodes.get(item.id);
+			const rect = rectOf(node);
+			if (rect)
+				origins.set(item.id, {
+					rect,
+					src: image(item.typeId, item.variant),
+					label: cats.get(item.typeId)?.label || item.typeId,
+				});
+		}
+	}
 	state = r.state;
 	if (canWriteLocal() && !unavailablePack)
 		stats.recordMove(level.seed, {
@@ -1229,7 +1287,10 @@ function accept(r: MoveResult, it?: BoardItem) {
 			state.sorted +
 			" of " +
 			level.items.length +
-			" sorted.";
+			" sorted." +
+			(drained
+				? ` ${drained} tray item${drained === 1 ? "" : "s"} sorted automatically.`
+				: "");
 		if (keyPick) {
 			const nearest = state.remaining
 				.map((id) => itemMap.get(id)!)
@@ -1242,38 +1303,30 @@ function accept(r: MoveResult, it?: BoardItem) {
 			if (nearest) tileNodes.get(nearest.id)?.focus({ preventScroll: true });
 		}
 	}
-	if (it && from && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-		const dest = state.held.includes(it.id)
-			? $("tray")
-			: $("baskets").querySelector<HTMLElement>(
-					'[data-quota="' + CSS.escape(it.typeId) + '"]',
-				) || $("baskets");
-		fly(it, from, dest.getBoundingClientRect());
+	if (previousBaskets) {
+		const trayTargets = new Map<string, FlightRect>();
+		for (const node of $("tray").querySelectorAll<HTMLElement>(
+			"[data-held-item]",
+		)) {
+			const rect = rectOf(node.querySelector("img") || node);
+			if (rect && node.dataset.heldItem)
+				trayTargets.set(node.dataset.heldItem, rect);
+		}
+		flightAnimator.play(
+			planSortFlights(
+				transfers,
+				origins,
+				previousBaskets,
+				basketAnchors($("baskets")),
+				trayTargets,
+			),
+		);
 	}
 	if (r.sound === "basket") notify("Basket filled!");
 	else if (before.held.length > 0 && state.held.length < before.held.length)
 		notify("Items sorted from your holding tray.");
 	else if (state.held.length === state.capacity && !state.completed)
 		notify("Tray full. Match an open basket, or undo.");
-}
-function fly(it: BoardItem, from: DOMRect, to: DOMRect) {
-	const im = new Image();
-	im.className = "flying";
-	im.src = image(it.typeId, it.variant);
-	im.style.cssText = `left:${from.x + from.width / 2 - 20}px;top:${from.y + from.height / 2 - 20}px;`;
-	document.body.append(im);
-	const a = im.animate(
-		[
-			{ transform: "translate(0,0) scale(1)", opacity: 0.94 },
-			{
-				transform: `translate(${to.x + to.width / 2 - from.x - from.width / 2}px,${to.y + to.height / 2 - from.y - from.height / 2}px) scale(.35)`,
-				opacity: 0,
-			},
-		],
-		{ duration: 280, easing: "cubic-bezier(.16,.65,.33,1)", fill: "forwards" },
-	);
-	a.onfinish = () => im.remove();
-	a.oncancel = () => im.remove();
 }
 
 const viewport = $("viewport"),
@@ -1547,6 +1600,7 @@ $("settings").onclick = () => openPanel("settings");
 $("about").onclick = () => openPanel("help");
 const sheet = $<HTMLDialogElement>("sheet");
 function openPanel(which: NonNullable<typeof panel>) {
+	flightAnimator.cancel();
 	if (!sheet.open) lastFocus = document.activeElement as HTMLElement;
 	panel = which;
 	stats.setForeground(false);

@@ -2,6 +2,7 @@ import type {
 	ActiveQuota,
 	BoardItem,
 	GameState,
+	ItemTransfer,
 	ItemType,
 	LevelDefinition,
 	MoveResult,
@@ -34,7 +35,12 @@ type Point = { x: number; y: number };
 type Placement = Point & { size: number };
 type PlayBounds = { minX: number; minY: number; maxX: number; maxY: number };
 const DEFAULT_PLAY_AREA = { x: 0.04, y: 0.2, width: 0.92, height: 0.76 };
-type MutableMove = { snapshot: Snapshot; baskets: number; sorted: number };
+type MutableMove = {
+	snapshot: Snapshot;
+	baskets: number;
+	sorted: number;
+	transfers?: ItemTransfer[];
+};
 
 function integer(random: Random, min: number, max: number): number {
 	return min + Math.floor(random() * (max - min + 1));
@@ -227,6 +233,25 @@ function fillBasket(
 	return true;
 }
 
+// Keep the presentation trace with the engine's exact, chronological choice of
+// basket. A final snapshot alone cannot distinguish a completed transient quota.
+function recordTransfer(
+	move: MutableMove,
+	item: BoardItem,
+	source: ItemTransfer["source"],
+) {
+	if (!move.transfers) return;
+	const index = move.snapshot.active.findIndex(
+		(q) => q.typeId === item.typeId && q.filled < q.target,
+	);
+	const quota = move.snapshot.active[index];
+	move.transfers.push({
+		itemId: item.id,
+		source,
+		...(quota ? { basket: { index, quota: { ...quota } } } : {}),
+	});
+}
+
 /** Newly unlocked quotas absorb held items, including multi-basket cascades. */
 function drainHolding(
 	level: LevelDefinition,
@@ -245,11 +270,9 @@ function drainHolding(
 			state.held.splice(index, 1)[0],
 			"Missing held item.",
 		);
-		fillBasket(
-			level,
-			move,
-			requireValue(byId.get(id), "Unknown held item.").typeId,
-		);
+		const item = requireValue(byId.get(id), "Unknown held item.");
+		recordTransfer(move, item, "tray");
+		fillBasket(level, move, item.typeId);
 	}
 }
 
@@ -276,6 +299,7 @@ function performTap(
 	state: Snapshot,
 	item: BoardItem,
 	byId: Map<string, BoardItem>,
+	recordTransfers = false,
 ): MutableMove {
 	const next = copySnapshot(state);
 	const index = next.remaining.indexOf(item.id);
@@ -283,8 +307,13 @@ function performTap(
 
 	next.remaining.splice(index, 1);
 	next.hint = null;
-	const move: MutableMove = { snapshot: next, baskets: 0, sorted: 0 };
-
+	const move: MutableMove = {
+		snapshot: next,
+		baskets: 0,
+		sorted: 0,
+		...(recordTransfers ? { transfers: [] } : {}),
+	};
+	recordTransfer(move, item, "board");
 	if (!fillBasket(level, move, item.typeId)) {
 		next.held.push(item.id);
 	}
@@ -331,7 +360,7 @@ export function tapItem(
 		);
 	}
 
-	const result = performTap(level, state, item, byId);
+	const result = performTap(level, state, item, byId, true);
 	const sound = result.snapshot.completed
 		? "complete"
 		: result.baskets > 0
@@ -339,7 +368,10 @@ export function tapItem(
 			: result.sorted > 0
 				? "sort"
 				: "tap";
-	return accept(state, result.snapshot, sound);
+	return {
+		...accept(state, result.snapshot, sound),
+		transfers: result.transfers,
+	};
 }
 
 function canTap(

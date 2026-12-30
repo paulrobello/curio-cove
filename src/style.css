@@ -308,7 +308,8 @@ h1 {
 	gap: 6px;
 	margin: 5px 0 0;
 }
-.basket {
+.basket,
+.flight-receiver {
 	--lining: #fff0b6;
 	--edge: #bd7c38;
 	--face: #e5af60;
@@ -1655,7 +1656,8 @@ dialog::backdrop {
 	width: 35px;
 	height: 3px;
 }
-.basket {
+.basket,
+.flight-receiver {
 	overflow: hidden;
 	display: flex;
 	flex-direction: column;
@@ -1664,6 +1666,16 @@ dialog::backdrop {
 	background: linear-gradient(160deg, #fffdf6, var(--lining));
 	color: #342d23;
 	filter: none;
+}
+/* A quota can open and fill entirely during one tap. This visual receipt
+   occupies its actual basket slot for the matching flights only; it never
+   changes the layout, game state, or accessibility tree. */
+.flight-receiver {
+	position: fixed;
+	pointer-events: none;
+	z-index: 29;
+	margin: 0;
+	box-shadow: 0 3px 8px #442b2926;
 }
 .pattern-strip {
 	display: flex;

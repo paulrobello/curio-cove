@@ -49,6 +49,13 @@ export interface Snapshot {
   sorted: number; coins: number; capacity: number; completed: boolean; hint: string | null;
 }
 export interface GameState extends Snapshot { history: Snapshot[] }
-export interface MoveResult { state: GameState; accepted: boolean; sound: "tap"|"sort"|"basket"|"complete"|"blocked"|"hint"; reason?: string }
+/** Ephemeral accepted-tap presentation event. Never part of a saved snapshot. */
+export interface ItemTransfer {
+  itemId: string; source: "board" | "tray";
+  // Captured before filling, including buckets that open and finish in one tap.
+  // An absent basket means the board item went into the holding tray.
+  basket?: { index: number; quota: ActiveQuota };
+}
+export interface MoveResult { state: GameState; accepted: boolean; sound: "tap"|"sort"|"basket"|"complete"|"blocked"|"hint"; reason?: string; transfers?: ItemTransfer[] }
 export interface Preferences { appearance: Appearance; musicVolume: number; sfxVolume: number }
 export interface SaveData { version: 1; levelNumber: number; themeId: string; coins: number; level: LevelDefinition; state: GameState; preferences: Preferences }
